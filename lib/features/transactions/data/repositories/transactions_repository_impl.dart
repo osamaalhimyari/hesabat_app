@@ -1,0 +1,71 @@
+import 'package:dartz/dartz.dart';
+
+import '/core/errors/exceptions.dart';
+import '/core/errors/failures.dart';
+import '/core/localization/translation_keys.dart';
+import '../../domain/entities/transaction.dart';
+import '../../domain/entities/transaction_type.dart';
+import '../../domain/repositories/transactions_repository.dart';
+import '../datasources/transactions_remote_datasource.dart';
+
+class TransactionsRepositoryImpl implements TransactionsRepository {
+  TransactionsRepositoryImpl(this._remote);
+  final TransactionsRemoteDataSource _remote;
+
+  @override
+  Future<Either<Failure, List<Transaction>>> getByLedger(int ledgerId) =>
+      _guard(() => _remote.fetchByLedger(ledgerId));
+
+  @override
+  Future<Either<Failure, Transaction>> create({
+    required int ledgerId,
+    required TxType type,
+    required String amount,
+    required String occurredAt,
+    String? note,
+  }) => _guard(() => _remote.create(
+    ledgerId: ledgerId,
+    type: type,
+    amount: amount,
+    occurredAt: occurredAt,
+    note: note,
+  ));
+
+  @override
+  Future<Either<Failure, Transaction>> update({
+    required int id,
+    TxType? type,
+    String? amount,
+    String? occurredAt,
+    String? note,
+  }) => _guard(() => _remote.update(
+    id: id,
+    type: type,
+    amount: amount,
+    occurredAt: occurredAt,
+    note: note,
+  ));
+
+  @override
+  Future<Either<Failure, Unit>> delete(int id) => _guard(() async {
+    await _remote.delete(id);
+    return unit;
+  });
+
+  Future<Either<Failure, T>> _guard<T>(Future<T> Function() action) async {
+    try {
+      return Right(await action());
+    } on ServerException catch (e) {
+      return Left(_map(e));
+    } catch (_) {
+      return const Left(UnknownFailure(TranslationKeys.errorUnknown));
+    }
+  }
+
+  Failure _map(ServerException e) {
+    if (e.statusCode == 401) return const UnauthorizedFailure(TranslationKeys.unauthorized);
+    if (e.statusCode == 404) return const NotFoundFailure(TranslationKeys.errorNotFound);
+    if (e.statusCode == 422) return const ValidationFailure(TranslationKeys.validationFailed);
+    return ServerFailure(e.message);
+  }
+}

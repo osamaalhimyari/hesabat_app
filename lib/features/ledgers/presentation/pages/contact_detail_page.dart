@@ -1,0 +1,346 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+
+import '/core/extensions/context_extensions.dart';
+import '/core/localization/translation_keys.dart';
+import '/core/utils/money_formatter.dart';
+import '/features/summary/presentation/bloc/summary_cubit.dart';
+import '/features/summary/presentation/bloc/summary_state.dart';
+import '/features/summary/presentation/widgets/lend_borrow_chart.dart';
+import '/features/transactions/domain/entities/transaction.dart';
+import '/features/transactions/presentation/bloc/transactions/transactions_cubit.dart';
+import '/features/transactions/presentation/bloc/transactions/transactions_state.dart';
+import '/features/transactions/presentation/widgets/ledger_table.dart';
+import '/injections/injection.dart';
+import '/routes/routes_names.dart';
+import '../../domain/entities/ledger.dart';
+import '../bloc/contact_detail/contact_detail_cubit.dart';
+import '../bloc/contact_detail/contact_detail_state.dart';
+
+/// Contact detail: header (net + lend-vs-borrow chart) and two tabs —
+/// Current ledger (a transaction table) and Archived ledgers.
+class ContactDetailPage extends StatelessWidget {
+  const ContactDetailPage({super.key, required this.contactId, this.contactName});
+
+  final int contactId;
+  final String? contactName;
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider<ContactDetailCubit>(create: (_) => sl<ContactDetailCubit>()..load(contactId)),
+        BlocProvider<SummaryCubit>(create: (_) => sl<SummaryCubit>()..load(contactId)),
+        BlocProvider<TransactionsCubit>(create: (_) => sl<TransactionsCubit>()),
+      ],
+      child: _ContactDetailView(contactId: contactId, name: contactName ?? ''),
+    );
+  }
+}
+
+class _ContactDetailView extends StatefulWidget {
+  const _ContactDetailView({required this.contactId, required this.name});
+
+  final int contactId;
+  final String name;
+
+  @override
+  State<_ContactDetailView> createState() => _ContactDetailViewState();
+}
+
+class _ContactDetailViewState extends State<_ContactDetailView> with SingleTickerProviderStateMixin {
+  late final TabController _tab;
+
+  @override
+  void initState() {
+    super.initState();
+    _tab = TabController(length: 2, vsync: this)..addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _tab.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refreshAll() async {
+    await context.read<TransactionsCubit>().refresh();
+    if (!mounted) return;
+    await context.read<SummaryCubit>().refresh();
+    if (!mounted) return;
+    await context.read<ContactDetailCubit>().refresh();
+  }
+
+  Future<void> _openAddTransaction(int ledgerId) async {
+    final ok = await context.pushNamed(
+      RoutesNames.transactionForm,
+      pathParameters: {'contactId': '${widget.contactId}'},
+      extra: {'ledgerId': ledgerId},
+    );
+    if (ok == true && mounted) await _refreshAll();
+  }
+
+  Future<void> _openEditTransaction(Transaction tx) async {
+    final ok = await context.pushNamed(
+      RoutesNames.transactionForm,
+      pathParameters: {'contactId': '${widget.contactId}'},
+      extra: {'ledgerId': tx.ledgerId, 'existing': tx},
+    );
+    if (ok == true && mounted) await _refreshAll();
+  }
+
+  void _openArchivedLedger(Ledger l) {
+    context.pushNamed(
+      RoutesNames.ledgerView,
+      pathParameters: {'contactId': '${widget.contactId}', 'ledgerId': '${l.id}'},
+      extra: {'currency': l.currency, 'title': l.title},
+    );
+  }
+
+  void _onRowTap(Transaction tx) {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetCtx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: Text(sheetCtx.tr(TranslationKeys.editTransaction)),
+              onTap: () {
+                Navigator.pop(sheetCtx);
+                _openEditTransaction(tx);
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.delete_outline, color: sheetCtx.colors.error),
+              title: Text(sheetCtx.tr(TranslationKeys.delete)),
+              onTap: () {
+                Navigator.pop(sheetCtx);
+                _confirmDelete(tx);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmDelete(Transaction tx) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dctx) => AlertDialog(
+        content: Text(dctx.tr(TranslationKeys.deleteTransactionConfirm)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dctx, false), child: Text(dctx.tr(TranslationKeys.cancel))),
+          TextButton(onPressed: () => Navigator.pop(dctx, true), child: Text(dctx.tr(TranslationKeys.delete))),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await context.read<TransactionsCubit>().deleteTransaction(tx.id);
+      if (!mounted) return;
+      await context.read<SummaryCubit>().refresh();
+      if (!mounted) return;
+      await context.read<ContactDetailCubit>().refresh();
+    }
+  }
+
+  Future<void> _archiveCurrent() async {
+    await context.read<ContactDetailCubit>().archiveCurrent();
+    if (!mounted) return;
+    await context.read<SummaryCubit>().refresh();
+  }
+
+  Future<void> _startNew() async {
+    await context.read<ContactDetailCubit>().startNew();
+    if (!mounted) return;
+    await context.read<SummaryCubit>().refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final detail = context.watch<ContactDetailCubit>().state;
+    final currentLedger = detail.currentLedger;
+
+    return BlocListener<ContactDetailCubit, ContactDetailState>(
+      // Load the current ledger's transactions whenever the active ledger changes.
+      listenWhen: (p, c) => p.currentLedger?.id != c.currentLedger?.id,
+      listener: (context, state) {
+        final id = state.currentLedger?.id;
+        if (id != null) context.read<TransactionsCubit>().load(id);
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(widget.name.isEmpty ? context.tr(TranslationKeys.contactsTitle) : widget.name),
+          actions: [
+            if (detail.actionBusy)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+              )
+            else
+              PopupMenuButton<String>(
+                tooltip: context.tr(TranslationKeys.ledgerActions),
+                onSelected: (v) {
+                  if (v == 'archive') _archiveCurrent();
+                  if (v == 'new') _startNew();
+                },
+                itemBuilder: (menuCtx) => [
+                  PopupMenuItem(value: 'archive', child: Text(menuCtx.tr(TranslationKeys.archiveLedger))),
+                  PopupMenuItem(value: 'new', child: Text(menuCtx.tr(TranslationKeys.startNewLedger))),
+                ],
+              ),
+          ],
+        ),
+        floatingActionButton: (_tab.index == 0 && currentLedger != null)
+            ? FloatingActionButton(
+                onPressed: () => _openAddTransaction(currentLedger.id),
+                child: const Icon(Icons.add),
+              )
+            : null,
+        body: _body(detail),
+      ),
+    );
+  }
+
+  Widget _body(ContactDetailState detail) {
+    if (detail.status == ContactDetailStatus.loading && detail.currentLedger == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (detail.status == ContactDetailStatus.failure && detail.currentLedger == null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(context.tr(detail.errorKey ?? TranslationKeys.errorUnknown)),
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: () => context.read<ContactDetailCubit>().refresh(),
+              child: Text(context.tr(TranslationKeys.retry)),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final currency = detail.currentLedger?.currency ?? 'USD';
+    return Column(
+      children: [
+        const _Header(),
+        TabBar(
+          controller: _tab,
+          tabs: [
+            Tab(text: context.tr(TranslationKeys.currentLedger)),
+            Tab(text: context.tr(TranslationKeys.archivedLedgers)),
+          ],
+        ),
+        Expanded(
+          child: TabBarView(
+            controller: _tab,
+            children: [
+              _CurrentTab(currency: currency, onRowTap: _onRowTap),
+              _ArchivedTab(ledgers: detail.archived, onOpen: _openArchivedLedger),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Header card: the lend-vs-borrow chart from the summary endpoint.
+class _Header extends StatelessWidget {
+  const _Header();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<SummaryCubit, SummaryState>(
+      builder: (context, state) {
+        final primary = state.primary;
+        return Card(
+          margin: const EdgeInsets.all(16),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: primary == null || primary.isEmpty
+                ? Row(
+                    children: [
+                      Icon(Icons.pie_chart_outline, color: context.colors.outline),
+                      const SizedBox(width: 12),
+                      Text(context.tr(TranslationKeys.settled), style: context.text.bodyMedium),
+                    ],
+                  )
+                : LendBorrowChart(summary: primary),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _CurrentTab extends StatelessWidget {
+  const _CurrentTab({required this.currency, required this.onRowTap});
+
+  final String currency;
+  final void Function(Transaction tx) onRowTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<TransactionsCubit, TransactionsState>(
+      builder: (context, state) {
+        if (state.isLoading && state.transactions.isEmpty) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (state.status == TransactionsStatus.failure && state.transactions.isEmpty) {
+          return Center(child: Text(context.tr(state.errorKey ?? TranslationKeys.errorUnknown)));
+        }
+        return LedgerTable(transactions: state.transactions, currency: currency, onRowTap: onRowTap);
+      },
+    );
+  }
+}
+
+class _ArchivedTab extends StatelessWidget {
+  const _ArchivedTab({required this.ledgers, required this.onOpen});
+
+  final List<Ledger> ledgers;
+  final void Function(Ledger ledger) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    if (ledgers.isEmpty) {
+      return Center(child: Text(context.tr(TranslationKeys.noArchivedLedgers), textAlign: TextAlign.center));
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      itemCount: ledgers.length,
+      separatorBuilder: (_, _) => const Divider(height: 1),
+      itemBuilder: (_, i) {
+        final l = ledgers[i];
+        final net = l.primaryBalance;
+        final subtitle =
+            '${context.tr(TranslationKeys.closedOn)} ${l.closedAt != null ? DateFormat.yMMMd().format(l.closedAt!) : '-'}';
+        return ListTile(
+          leading: const Icon(Icons.folder_outlined),
+          title: Text(l.title ?? '${context.tr(TranslationKeys.openedOn)} ${DateFormat.yMMMd().format(l.openedAt)}'),
+          subtitle: Text(subtitle),
+          trailing: net == null
+              ? null
+              : Text(
+                  MoneyFormatter.formatWithCurrency(net.balanceMinor, net.currency),
+                  style: context.text.titleSmall?.copyWith(
+                    color: net.balanceMinor > 0
+                        ? context.semantic.success
+                        : net.balanceMinor < 0
+                            ? context.colors.error
+                            : context.colors.onSurface,
+                  ),
+                ),
+          onTap: () => onOpen(l),
+        );
+      },
+    );
+  }
+}

@@ -1,0 +1,29 @@
+import '../../domain/entities/currency_summary.dart';
+
+/// Parses one entry of the summary response:
+/// `{ currency, totals:{lend:{minor..}, borrow:{..}, receipt:{..}, expense:{..}}, net:{minor,direction} }`.
+class CurrencySummaryModel {
+  CurrencySummaryModel._();
+
+  static CurrencySummary fromJson(Map<String, dynamic> json) {
+    final totals = json['totals'] is Map ? Map<String, dynamic>.from(json['totals']) : const {};
+    final net = json['net'] is Map ? Map<String, dynamic>.from(json['net']) : const {};
+    return CurrencySummary(
+      currency: json['currency']?.toString() ?? 'USD',
+      lendMinor: _minor(totals['lend']),
+      borrowMinor: _minor(totals['borrow']),
+      receiptMinor: _minor(totals['receipt']),
+      expenseMinor: _minor(totals['expense']),
+      netMinor: _minor(net),
+      direction: net['direction']?.toString() ?? 'settled',
+    );
+  }
+
+  static int _minor(dynamic moneyObj) {
+    if (moneyObj is Map) {
+      return (moneyObj['minor'] as num?)?.toInt() ?? 0;
+    }
+    if (moneyObj is num) return moneyObj.toInt();
+    return 0;
+  }
+}

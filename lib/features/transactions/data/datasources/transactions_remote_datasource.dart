@@ -1,0 +1,90 @@
+import '/core/config/endpoints.dart';
+import '/core/errors/exceptions.dart';
+import '/core/network/api_client.dart';
+import '../../domain/entities/transaction.dart';
+import '../../domain/entities/transaction_type.dart';
+import '../models/transaction_model.dart';
+
+abstract class TransactionsRemoteDataSource {
+  Future<List<Transaction>> fetchByLedger(int ledgerId);
+  Future<Transaction> create({
+    required int ledgerId,
+    required TxType type,
+    required String amount,
+    required String occurredAt,
+    String? note,
+  });
+  Future<Transaction> update({
+    required int id,
+    TxType? type,
+    String? amount,
+    String? occurredAt,
+    String? note,
+  });
+  Future<void> delete(int id);
+}
+
+class TransactionsRemoteDataSourceImpl implements TransactionsRemoteDataSource {
+  TransactionsRemoteDataSourceImpl(this._client);
+  final ApiClient _client;
+
+  @override
+  Future<List<Transaction>> fetchByLedger(int ledgerId) async {
+    final res = await _client.get(Endpoints.ledgerTransactions(ledgerId));
+    if (!res.success) throw ServerException(res.message ?? 'error_request_failed', serverMessage: res.message);
+    final data = res.data;
+    final list = data is Map<String, dynamic> ? data['transactions'] : data;
+    if (list is! List) return const [];
+    return list
+        .whereType<Map>()
+        .map((m) => TransactionModel.fromJson(Map<String, dynamic>.from(m)))
+        .toList(growable: false);
+  }
+
+  @override
+  Future<Transaction> create({
+    required int ledgerId,
+    required TxType type,
+    required String amount,
+    required String occurredAt,
+    String? note,
+  }) async {
+    final res = await _client.post(Endpoints.ledgerTransactions(ledgerId), data: {
+      'type': type.apiValue,
+      'amount': amount,
+      'occurredAt': occurredAt,
+      if (note != null && note.isNotEmpty) 'note': note,
+    });
+    if (!res.success) throw ServerException(res.message ?? 'error_request_failed', serverMessage: res.message);
+    return _parse(res.data);
+  }
+
+  @override
+  Future<Transaction> update({
+    required int id,
+    TxType? type,
+    String? amount,
+    String? occurredAt,
+    String? note,
+  }) async {
+    final res = await _client.patch(Endpoints.transaction(id), data: {
+      'type': ?type?.apiValue,
+      'amount': ?amount,
+      'occurredAt': ?occurredAt,
+      'note': ?note,
+    });
+    if (!res.success) throw ServerException(res.message ?? 'error_request_failed', serverMessage: res.message);
+    return _parse(res.data);
+  }
+
+  @override
+  Future<void> delete(int id) async {
+    final res = await _client.delete(Endpoints.transaction(id));
+    if (!res.success) throw ServerException(res.message ?? 'error_request_failed', serverMessage: res.message);
+  }
+
+  Transaction _parse(dynamic data) {
+    final map = Map<String, dynamic>.from(data as Map);
+    return TransactionModel.fromJson(Map<String, dynamic>.from(map['transaction'] as Map));
+  }
+}

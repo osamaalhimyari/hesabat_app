@@ -1,0 +1,88 @@
+/// Stable translation keys. Failures carry these (not translated strings), so
+/// the widget tree owns the locale lookup via `context.tr(key)`.
+class TranslationKeys {
+  TranslationKeys._();
+
+  // App
+  static const appName = 'app_name';
+
+  // Common actions
+  static const save = 'save';
+  static const cancel = 'cancel';
+  static const delete = 'delete';
+  static const add = 'add';
+  static const retry = 'retry';
+  static const logout = 'logout';
+  static const search = 'search';
+
+  // Auth
+  static const loginTitle = 'login_title';
+  static const signupTitle = 'signup_title';
+  static const fullName = 'full_name';
+  static const email = 'email';
+  static const password = 'password';
+  static const confirmPassword = 'confirm_password';
+  static const loginCta = 'login_cta';
+  static const signupCta = 'signup_cta';
+  static const noAccountPrompt = 'no_account_prompt';
+  static const haveAccountPrompt = 'have_account_prompt';
+
+  // Contacts
+  static const contactsTitle = 'contacts_title';
+  static const noContacts = 'no_contacts';
+  static const addContact = 'add_contact';
+  static const contactName = 'contact_name';
+  static const phone = 'phone';
+  static const owesYou = 'owes_you';
+  static const youOwe = 'you_owe';
+  static const settled = 'settled';
+
+  // Transaction types
+  static const lend = 'lend';
+  static const borrow = 'borrow';
+  static const receipt = 'receipt';
+  static const expense = 'expense';
+
+  // Ledgers & transactions
+  static const currentLedger = 'current_ledger';
+  static const archivedLedgers = 'archived_ledgers';
+  static const noEntries = 'no_entries';
+  static const noArchivedLedgers = 'no_archived_ledgers';
+  static const archiveLedger = 'archive_ledger';
+  static const startNewLedger = 'start_new_ledger';
+  static const reopenLedger = 'reopen_ledger';
+  static const ledgerActions = 'ledger_actions';
+  static const addTransaction = 'add_transaction';
+  static const editTransaction = 'edit_transaction';
+  static const amount = 'amount';
+  static const date = 'date';
+  static const note = 'note';
+  static const transactionType = 'transaction_type';
+  static const deleteTransactionConfirm = 'delete_transaction_confirm';
+  static const colDate = 'col_date';
+  static const colType = 'col_type';
+  static const colIn = 'col_in';
+  static const colOut = 'col_out';
+  static const colBalance = 'col_balance';
+  static const totalIn = 'total_in';
+  static const totalOut = 'total_out';
+  static const net = 'net';
+  static const openedOn = 'opened_on';
+  static const closedOn = 'closed_on';
+  static const amountPositive = 'amount_positive';
+
+  // Errors
+  static const errorUnknown = 'error_unknown';
+  static const errorTimeout = 'error_timeout';
+  static const errorNoInternet = 'error_no_internet';
+  static const errorNotFound = 'error_not_found';
+  static const errorServer = 'error_server';
+  static const errorRequestFailed = 'error_request_failed';
+  static const unauthorized = 'unauthorized';
+  static const validationFailed = 'validation_failed';
+  static const invalidCredentials = 'invalid_credentials';
+  static const fieldRequired = 'field_required';
+  static const emailInvalid = 'email_invalid';
+  static const passwordTooShort = 'password_too_short';
+  static const passwordsDontMatch = 'passwords_dont_match';
+}
