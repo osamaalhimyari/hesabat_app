@@ -50,7 +50,7 @@ class AppTheme {
       primary: c.primary,
       onPrimary: c.onPrimary,
       secondary: c.secondary,
-      onSecondary: isDark ? const Color(0xFF042017) : Colors.white,
+      onSecondary: isDark ? const Color(0xFF1E1035) : Colors.white,
       error: c.error,
       onError: Colors.white,
       surface: c.surface,

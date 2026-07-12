@@ -22,14 +22,14 @@ abstract class AppColors {
   Color get error;
 }
 
-/// Dark — OLED-friendly near-black with an emerald accent.
+/// Dark — OLED-friendly near-black with a violet accent.
 class DarkColors implements AppColors {
   @override
-  Color get primary => const Color(0xFF10B981); // emerald-500
+  Color get primary => const Color(0xFFA78BFA); // violet-400 (pops on near-black)
   @override
-  Color get onPrimary => const Color(0xFF042017);
+  Color get onPrimary => const Color(0xFF1E1035); // deep violet, near-black
   @override
-  Color get secondary => const Color(0xFF34D399); // emerald-400
+  Color get secondary => const Color(0xFFC4B5FD); // violet-300
 
   @override
   Color get scaffoldBackground => const Color(0xFF0B0D11);
@@ -60,14 +60,14 @@ class DarkColors implements AppColors {
   Color get error => const Color(0xFFF87171);
 }
 
-/// Light — a calm alternative with the same emerald accent.
+/// Light — a calm alternative with the same violet accent.
 class LightColors implements AppColors {
   @override
-  Color get primary => const Color(0xFF059669); // emerald-600
+  Color get primary => const Color(0xFF7C3AED); // violet-600 (medium purple)
   @override
   Color get onPrimary => const Color(0xFFFFFFFF);
   @override
-  Color get secondary => const Color(0xFF10B981);
+  Color get secondary => const Color(0xFF8B5CF6); // violet-500
 
   @override
   Color get scaffoldBackground => const Color(0xFFF7F8FA);

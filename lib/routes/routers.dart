@@ -16,6 +16,7 @@ import '/features/ledgers/presentation/pages/contact_detail_page.dart';
 import '/features/ledgers/presentation/pages/ledger_view_page.dart';
 import '/features/settings/presentation/pages/settings_page.dart';
 import '/features/transactions/domain/entities/transaction.dart';
+import '/features/transactions/presentation/pages/all_transactions_page.dart';
 import '/features/transactions/presentation/pages/transaction_form_page.dart';
 import '/injections/injection.dart';
 import 'routes_names.dart';
@@ -94,12 +95,28 @@ final router = GoRouter(
               builder: (_, state) {
                 final extra = state.extra is Map ? state.extra as Map : const {};
                 return TransactionFormPage(
-                  ledgerId: (extra['ledgerId'] as num).toInt(),
+                  ledgerId: (extra['ledgerId'] as num?)?.toInt(),
                   existing: extra['existing'] as Transaction?,
                 );
               },
             ),
           ],
+        ),
+      ],
+    ),
+    GoRoute(
+      name: RoutesNames.allTransactions,
+      path: '/transactions',
+      builder: (_, _) => const AllTransactionsPage(),
+      routes: [
+        GoRoute(
+          name: RoutesNames.globalTransactionForm,
+          path: 'entry',
+          builder: (_, state) {
+            final extra = state.extra is Map ? state.extra as Map : const {};
+            // No ledger/contact → a personal entry (add or edit).
+            return TransactionFormPage(existing: extra['existing'] as Transaction?);
+          },
         ),
       ],
     ),

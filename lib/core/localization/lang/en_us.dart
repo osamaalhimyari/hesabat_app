@@ -35,6 +35,27 @@ const Map<String, String> enUs = {
   'receipt': 'Receipt',
   'expense': 'Expense',
 
+  'lend_note': 'You give money to them — they will owe you.',
+  'borrow_note': 'You take money from them — you will owe them.',
+  'receipt_note': "You receive money. It's added to your money, and you don't owe anyone.",
+  'expense_note': "You pay money out. It's taken from your money.",
+  'receipt_note_settle': 'You receive money from this person, reducing their debt to you.',
+  'expense_note_settle': 'You pay this person, reducing what you owe them.',
+
+  'settle_debt': "Settle a person's debt",
+  'settle_debt_hint': "Link this to a person and move their debt instead of your money.",
+  'select_person': 'Select a person',
+
+  'overview': 'Overview',
+  'my_money': 'My money',
+  'to_pay': 'To pay',
+  'to_receive': 'To receive',
+
+  'all_transactions': 'All transactions',
+  'personal': 'Personal',
+  'overall_balance': 'Overall balance',
+  'add_entry': 'New entry',
+
   'current_ledger': 'Current',
   'archived_ledgers': 'Archived',
   'no_entries': 'No entries yet.\nAdd the first lend or borrow.',

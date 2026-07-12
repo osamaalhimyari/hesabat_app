@@ -35,6 +35,27 @@ const Map<String, String> arAr = {
   'receipt': 'قبض',
   'expense': 'صرف',
 
+  'lend_note': 'أنت تُعطيه مالًا — يصبح لك عليه دَين.',
+  'borrow_note': 'أنت تأخذ منه مالًا — يصبح عليك له دَين.',
+  'receipt_note': 'تستلم مالًا. يُضاف إلى رصيدك، ولا تدين لأحد.',
+  'expense_note': 'تدفع مالًا. يُخصم من رصيدك.',
+  'receipt_note_settle': 'تستلم مالًا من هذا الشخص، فيقلّ دَينه لك.',
+  'expense_note_settle': 'تدفع لهذا الشخص، فيقلّ ما عليك له.',
+
+  'settle_debt': 'تسوية دَين شخص',
+  'settle_debt_hint': 'اربطها بشخص لتحريك دَينه بدلًا من رصيدك.',
+  'select_person': 'اختر شخصًا',
+
+  'overview': 'نظرة عامة',
+  'my_money': 'رصيدي',
+  'to_pay': 'عليك',
+  'to_receive': 'لك',
+
+  'all_transactions': 'كل المعاملات',
+  'personal': 'شخصي',
+  'overall_balance': 'الرصيد الإجمالي',
+  'add_entry': 'عملية جديدة',
+
   'current_ledger': 'الحالي',
   'archived_ledgers': 'المؤرشفة',
   'no_entries': 'لا توجد حركات بعد.\nأضف أول إقراض أو اقتراض.',

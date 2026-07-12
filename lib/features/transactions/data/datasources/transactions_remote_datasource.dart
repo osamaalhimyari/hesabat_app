@@ -7,8 +7,15 @@ import '../models/transaction_model.dart';
 
 abstract class TransactionsRemoteDataSource {
   Future<List<Transaction>> fetchByLedger(int ledgerId);
+  Future<List<Transaction>> fetchFeed({int page});
   Future<Transaction> create({
     required int ledgerId,
+    required TxType type,
+    required String amount,
+    required String occurredAt,
+    String? note,
+  });
+  Future<Transaction> createPersonal({
     required TxType type,
     required String amount,
     required String occurredAt,
@@ -42,6 +49,19 @@ class TransactionsRemoteDataSourceImpl implements TransactionsRemoteDataSource {
   }
 
   @override
+  Future<List<Transaction>> fetchFeed({int page = 1}) async {
+    final res = await _client.get(Endpoints.transactions, queryParameters: {'page': page});
+    if (!res.success) throw ServerException(res.message ?? 'error_request_failed', serverMessage: res.message);
+    final data = res.data;
+    final list = data is Map<String, dynamic> ? data['transactions'] : data;
+    if (list is! List) return const [];
+    return list
+        .whereType<Map>()
+        .map((m) => TransactionModel.fromJson(Map<String, dynamic>.from(m)))
+        .toList(growable: false);
+  }
+
+  @override
   Future<Transaction> create({
     required int ledgerId,
     required TxType type,
@@ -50,6 +70,23 @@ class TransactionsRemoteDataSourceImpl implements TransactionsRemoteDataSource {
     String? note,
   }) async {
     final res = await _client.post(Endpoints.ledgerTransactions(ledgerId), data: {
+      'type': type.apiValue,
+      'amount': amount,
+      'occurredAt': occurredAt,
+      if (note != null && note.isNotEmpty) 'note': note,
+    });
+    if (!res.success) throw ServerException(res.message ?? 'error_request_failed', serverMessage: res.message);
+    return _parse(res.data);
+  }
+
+  @override
+  Future<Transaction> createPersonal({
+    required TxType type,
+    required String amount,
+    required String occurredAt,
+    String? note,
+  }) async {
+    final res = await _client.post(Endpoints.transactions, data: {
       'type': type.apiValue,
       'amount': amount,
       'occurredAt': occurredAt,

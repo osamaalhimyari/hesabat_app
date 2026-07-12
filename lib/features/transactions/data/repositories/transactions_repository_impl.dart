@@ -17,6 +17,10 @@ class TransactionsRepositoryImpl implements TransactionsRepository {
       _guard(() => _remote.fetchByLedger(ledgerId));
 
   @override
+  Future<Either<Failure, List<Transaction>>> getFeed({int page = 1}) =>
+      _guard(() => _remote.fetchFeed(page: page));
+
+  @override
   Future<Either<Failure, Transaction>> create({
     required int ledgerId,
     required TxType type,
@@ -25,6 +29,19 @@ class TransactionsRepositoryImpl implements TransactionsRepository {
     String? note,
   }) => _guard(() => _remote.create(
     ledgerId: ledgerId,
+    type: type,
+    amount: amount,
+    occurredAt: occurredAt,
+    note: note,
+  ));
+
+  @override
+  Future<Either<Failure, Transaction>> createPersonal({
+    required TxType type,
+    required String amount,
+    required String occurredAt,
+    String? note,
+  }) => _guard(() => _remote.createPersonal(
     type: type,
     amount: amount,
     occurredAt: occurredAt,

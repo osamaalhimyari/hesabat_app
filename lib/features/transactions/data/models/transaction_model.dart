@@ -21,7 +21,10 @@ class TransactionModel {
 
     return Transaction(
       id: (json['id'] as num).toInt(),
-      ledgerId: (json['ledgerId'] as num).toInt(),
+      // Personal (cash-wallet) rows have no ledger — must be nullable.
+      ledgerId: (json['ledgerId'] as num?)?.toInt(),
+      contactId: (json['contactId'] as num?)?.toInt(),
+      contactName: _nullableString(json['contactName']),
       type: TxType.fromString(json['type']?.toString()),
       amountMinor: minor,
       amountDisplay: display,

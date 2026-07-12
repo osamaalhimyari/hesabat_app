@@ -43,6 +43,31 @@ class TranslationKeys {
   static const receipt = 'receipt';
   static const expense = 'expense';
 
+  // Per-type explanatory note cards (shown under the type picker)
+  static const lendNote = 'lend_note';
+  static const borrowNote = 'borrow_note';
+  static const receiptNote = 'receipt_note';
+  static const expenseNote = 'expense_note';
+  static const receiptNoteSettle = 'receipt_note_settle';
+  static const expenseNoteSettle = 'expense_note_settle';
+
+  // Settle-a-debt toggle + person picker (personal receipt/expense)
+  static const settleDebt = 'settle_debt';
+  static const settleDebtHint = 'settle_debt_hint';
+  static const selectPerson = 'select_person';
+
+  // Dashboard / overview
+  static const overview = 'overview';
+  static const myMoney = 'my_money';
+  static const toPay = 'to_pay';
+  static const toReceive = 'to_receive';
+
+  // Global transactions feed
+  static const allTransactions = 'all_transactions';
+  static const personal = 'personal';
+  static const overallBalance = 'overall_balance';
+  static const addEntry = 'add_entry';
+
   // Ledgers & transactions
   static const currentLedger = 'current_ledger';
   static const archivedLedgers = 'archived_ledgers';

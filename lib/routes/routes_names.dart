@@ -23,4 +23,10 @@ class RoutesNames {
 
   /// Add/edit a transaction (extra carries `{ ledgerId, existing? }`).
   static const transactionForm = 'transaction-form';
+
+  /// Global feed of every transaction (personal + debt).
+  static const allTransactions = 'all-transactions';
+
+  /// Add/edit a personal (contact-less) entry (extra carries `{ existing? }`).
+  static const globalTransactionForm = 'global-transaction-form';
 }
