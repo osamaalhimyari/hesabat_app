@@ -71,6 +71,38 @@ class TranslationKeys {
   static const closedOn = 'closed_on';
   static const amountPositive = 'amount_positive';
 
+  // Settings
+  static const settings = 'settings';
+  static const preferences = 'preferences';
+  static const account = 'account';
+  static const language = 'language';
+  static const theme = 'theme';
+  static const themeSystem = 'theme_system';
+  static const themeLight = 'theme_light';
+  static const themeDark = 'theme_dark';
+  static const defaultCurrency = 'default_currency';
+  static const defaultCurrencyNote = 'default_currency_note';
+  static const selectCurrency = 'select_currency';
+  static const searchCurrency = 'search_currency';
+  static const logoutConfirm = 'logout_confirm';
+  static const unsupportedCurrency = 'unsupported_currency';
+
+  // Phone-contacts import
+  static const importFromPhone = 'import_from_phone';
+  static const importContactsTitle = 'import_contacts_title';
+  static const contactsPermissionRationale = 'contacts_permission_rationale';
+  static const contactsPermissionDenied = 'contacts_permission_denied';
+  static const grantContactsAccess = 'grant_contacts_access';
+  static const openSettings = 'open_settings';
+  static const tryAgain = 'try_again';
+  static const selectAll = 'select_all';
+  static const clearAll = 'clear_all';
+  static const nSelected = 'n_selected';
+  static const importAction = 'import_action';
+  static const importResult = 'import_result';
+  static const noDeviceContacts = 'no_device_contacts';
+  static const manualAddInstead = 'manual_add_instead';
+
   // Errors
   static const errorUnknown = 'error_unknown';
   static const errorTimeout = 'error_timeout';

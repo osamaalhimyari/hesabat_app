@@ -4,9 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
-import '/features/auth/presentation/bloc/auth/auth_cubit.dart';
 import '/injections/injection.dart';
-import '/logic/localization/locale_cubit.dart';
 import '/routes/routes_names.dart';
 import '../bloc/contacts_list/contacts_list_cubit.dart';
 import '../bloc/contacts_list/contacts_list_state.dart';
@@ -37,14 +35,9 @@ class _ContactsView extends StatelessWidget {
         title: Text(context.tr(TranslationKeys.contactsTitle)),
         actions: [
           IconButton(
-            tooltip: 'AR / EN',
-            icon: const Icon(Icons.translate),
-            onPressed: () => sl<LocaleCubit>().toggle(),
-          ),
-          IconButton(
-            tooltip: context.tr(TranslationKeys.logout),
-            icon: const Icon(Icons.logout),
-            onPressed: () => context.read<AuthCubit>().logout(),
+            tooltip: context.tr(TranslationKeys.settings),
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => context.pushNamed(RoutesNames.settings),
           ),
         ],
       ),

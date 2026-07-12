@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '/core/UseCase/usecase.dart';
 import '/logic/auth/session_signal.dart';
 import '/logic/auth/token_storage.dart';
+import '../../../domain/entities/auth_user.dart';
 import '../../../domain/usecases/get_me_usecase.dart';
 import '../../../domain/usecases/login_usecase.dart';
 import '../../../domain/usecases/logout_usecase.dart';
@@ -31,20 +32,29 @@ class AuthCubit extends Cubit<AuthState> {
   final SessionSignal _session;
 
   /// Resolve the stored token on launch: validate it via `me`, else logged-out.
+  ///
+  /// Runs fire-and-forget from `main`, so it must ALWAYS reach a terminal
+  /// status — otherwise the router stays on the splash screen forever. Any
+  /// unexpected failure (e.g. secure-storage read throwing) falls back to
+  /// unauthenticated so the app lands on login instead of hanging.
   Future<void> bootstrap() async {
-    final token = await _tokens.read();
-    if (token == null) {
-      emit(state.copyWith(status: AuthStatus.unauthenticated));
-      return;
+    try {
+      final token = await _tokens.read();
+      if (token == null) {
+        emit(state.copyWith(status: AuthStatus.unauthenticated));
+        return;
+      }
+      final res = await _getMe(const NoParams());
+      await res.fold(
+        (_) async {
+          await _tokens.clear();
+          emit(state.copyWith(status: AuthStatus.unauthenticated, clearUser: true));
+        },
+        (user) async => emit(state.copyWith(status: AuthStatus.authenticated, user: user)),
+      );
+    } catch (_) {
+      emit(state.copyWith(status: AuthStatus.unauthenticated, clearUser: true));
     }
-    final res = await _getMe(const NoParams());
-    await res.fold(
-      (_) async {
-        await _tokens.clear();
-        emit(state.copyWith(status: AuthStatus.unauthenticated, clearUser: true));
-      },
-      (user) async => emit(state.copyWith(status: AuthStatus.authenticated, user: user)),
-    );
   }
 
   Future<void> login(String email, String password) async {
@@ -79,6 +89,10 @@ class AuthCubit extends Cubit<AuthState> {
     await _logout(const NoParams());
     emit(const AuthState(status: AuthStatus.unauthenticated));
   }
+
+  /// Replace the cached user (e.g. after Settings changes the default currency)
+  /// so `state.user` stays the single source of truth.
+  void updateUser(AuthUser user) => emit(state.copyWith(user: user));
 
   void clearError() => emit(state.copyWith(clearError: true));
 

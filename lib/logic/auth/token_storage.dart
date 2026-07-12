@@ -16,7 +16,17 @@ class TokenStorage {
   String? get cached => _cached;
 
   Future<String?> read() async {
-    _cached ??= await _secure.read(key: _key);
+    if (_cached != null) return _cached;
+    try {
+      _cached = await _secure.read(key: _key);
+    } catch (_) {
+      // A token written by a previous install can fail to decrypt after the
+      // Android Keystore key is rotated (common on reinstall/rebuild). Treat it
+      // as "no token" and drop the corrupt entry so the app falls back to login
+      // instead of hanging on the splash screen.
+      _cached = null;
+      await _safeDelete();
+    }
     return _cached;
   }
 
@@ -27,6 +37,14 @@ class TokenStorage {
 
   Future<void> clear() async {
     _cached = null;
-    await _secure.delete(key: _key);
+    await _safeDelete();
+  }
+
+  Future<void> _safeDelete() async {
+    try {
+      await _secure.delete(key: _key);
+    } catch (_) {
+      // Best effort — a failed delete must never block the auth flow.
+    }
   }
 }

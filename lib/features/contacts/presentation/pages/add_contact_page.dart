@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
 import '/injections/injection.dart';
+import '/routes/routes_names.dart';
 import '../bloc/contact_form/contact_form_cubit.dart';
 import '../bloc/contact_form/contact_form_state.dart';
 
@@ -69,6 +70,16 @@ class _AddContactViewState extends State<_AddContactView> {
               child: ListView(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 children: [
+                  const SizedBox(height: 8),
+                  Card(
+                    margin: EdgeInsets.zero,
+                    child: ListTile(
+                      leading: const Icon(Icons.contacts_outlined),
+                      title: Text(context.tr(TranslationKeys.importFromPhone)),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.pushNamed(RoutesNames.importContacts),
+                    ),
+                  ),
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _name,

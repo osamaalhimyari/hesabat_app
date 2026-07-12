@@ -4,12 +4,17 @@ import '/core/errors/exceptions.dart';
 import '/core/errors/failures.dart';
 import '/core/localization/translation_keys.dart';
 import '../../domain/entities/contact.dart';
+import '../../domain/entities/device_contact.dart';
+import '../../domain/entities/import_result.dart';
 import '../../domain/repositories/contacts_repository.dart';
 import '../datasources/contacts_remote_datasource.dart';
 
 class ContactsRepositoryImpl implements ContactsRepository {
   ContactsRepositoryImpl(this._remote);
   final ContactsRemoteDataSource _remote;
+
+  /// The backend's per-request import cap (`importContactsValidator`).
+  static const _importBatchSize = 500;
 
   @override
   Future<Either<Failure, List<Contact>>> getContacts({bool onlyOutstanding = false, String? search}) =>
@@ -18,6 +23,20 @@ class ContactsRepositoryImpl implements ContactsRepository {
   @override
   Future<Either<Failure, Contact>> createContact({required String name, String? phone}) =>
       _guard(() => _remote.create(name: name, phone: phone));
+
+  @override
+  Future<Either<Failure, ImportResult>> importContacts(List<DeviceContact> contacts) => _guard(() async {
+    var imported = 0;
+    var skipped = 0;
+    for (var i = 0; i < contacts.length; i += _importBatchSize) {
+      final end = (i + _importBatchSize < contacts.length) ? i + _importBatchSize : contacts.length;
+      final batch = contacts.sublist(i, end);
+      final r = await _remote.bulkImport(batch);
+      imported += r.imported;
+      skipped += r.skipped;
+    }
+    return ImportResult(imported: imported, skipped: skipped);
+  });
 
   Future<Either<Failure, T>> _guard<T>(Future<T> Function() action) async {
     try {

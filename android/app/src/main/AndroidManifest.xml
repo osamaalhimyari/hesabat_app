@@ -1,4 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Required to reach the API. Flutter only adds this to the debug manifest,
+         so a release build has no network access without declaring it here. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Import contacts from the device address book (flutter_contacts). -->
+    <uses-permission android:name="android.permission.READ_CONTACTS"/>
     <application
         android:label="hesabat_app"
         android:name="${applicationName}"

@@ -2,6 +2,7 @@ import 'package:get_it/get_it.dart';
 
 import '/features/contacts/injections/contacts_injection.dart';
 import '/features/ledgers/injections/ledgers_injection.dart';
+import '/features/settings/injections/settings_injection.dart';
 import '/features/summary/injections/summary_injection.dart';
 import '/features/transactions/injections/transactions_injection.dart';
 
@@ -11,4 +12,5 @@ Future<void> initFactories(GetIt sl) async {
   await injectLedgersFactories(sl);
   await injectTransactionsFactories(sl);
   await injectSummaryFactories(sl);
+  await injectSettingsFactories(sl);
 }

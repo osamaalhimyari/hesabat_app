@@ -11,8 +11,10 @@ import '/features/auth/presentation/pages/splash_page.dart';
 import '/features/contacts/domain/entities/contact.dart';
 import '/features/contacts/presentation/pages/add_contact_page.dart';
 import '/features/contacts/presentation/pages/contacts_page.dart';
+import '/features/contacts/presentation/pages/import_contacts_page.dart';
 import '/features/ledgers/presentation/pages/contact_detail_page.dart';
 import '/features/ledgers/presentation/pages/ledger_view_page.dart';
+import '/features/settings/presentation/pages/settings_page.dart';
 import '/features/transactions/domain/entities/transaction.dart';
 import '/features/transactions/presentation/pages/transaction_form_page.dart';
 import '/injections/injection.dart';
@@ -47,6 +49,7 @@ final router = GoRouter(
     GoRoute(name: RoutesNames.splash, path: '/', builder: (_, _) => const SplashPage()),
     GoRoute(name: RoutesNames.login, path: '/login', builder: (_, _) => const LoginPage()),
     GoRoute(name: RoutesNames.signup, path: '/signup', builder: (_, _) => const SignupPage()),
+    GoRoute(name: RoutesNames.settings, path: '/settings', builder: (_, _) => const SettingsPage()),
     GoRoute(
       name: RoutesNames.contacts,
       path: '/contacts',
@@ -56,6 +59,11 @@ final router = GoRouter(
           name: RoutesNames.addContact,
           path: 'add',
           builder: (_, _) => const AddContactPage(),
+        ),
+        GoRoute(
+          name: RoutesNames.importContacts,
+          path: 'import-contacts',
+          builder: (_, _) => const ImportContactsPage(),
         ),
         GoRoute(
           name: RoutesNames.contactDetail,

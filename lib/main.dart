@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -20,15 +21,39 @@ import 'routes/routers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  HydratedBloc.storage = await HydratedStorage.build(
-    storageDirectory: HydratedStorageDirectory(
-      (await getApplicationDocumentsDirectory()).path,
-    ),
-  );
+  await _initHydratedStorage();
   await initDependencies();
   // Resolve the stored token; the router shows the splash until it settles.
   unawaited(sl<AuthCubit>().bootstrap());
   runApp(const App());
+}
+
+/// Builds the [HydratedBloc] storage, recovering from a corrupt persisted box.
+/// A box left by a previous install/version can fail to open — if we let that
+/// throw, `main` dies before `runApp` and the app shows a blank white screen.
+/// On failure we wipe the hydrated files and rebuild (falling back to default
+/// locale/theme) so the app always starts.
+Future<void> _initHydratedStorage() async {
+  final path = (await getApplicationDocumentsDirectory()).path;
+  final directory = HydratedStorageDirectory(path);
+  try {
+    HydratedBloc.storage = await HydratedStorage.build(storageDirectory: directory);
+  } catch (_) {
+    try {
+      final dir = Directory(path);
+      if (dir.existsSync()) {
+        for (final entity in dir.listSync()) {
+          if (entity is File &&
+              (entity.path.endsWith('.hive') || entity.path.endsWith('.lock'))) {
+            try {
+              entity.deleteSync();
+            } catch (_) {}
+          }
+        }
+      }
+    } catch (_) {}
+    HydratedBloc.storage = await HydratedStorage.build(storageDirectory: directory);
+  }
 }
 
 class App extends StatelessWidget {
