@@ -6,9 +6,9 @@ import 'package:intl/intl.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
 import '/core/utils/money_formatter.dart';
+import '/features/dashboard/presentation/widgets/stat_circle.dart';
 import '/features/summary/presentation/bloc/summary_cubit.dart';
 import '/features/summary/presentation/bloc/summary_state.dart';
-import '/features/summary/presentation/widgets/lend_borrow_chart.dart';
 import '/features/transactions/domain/entities/transaction.dart';
 import '/features/transactions/presentation/bloc/transactions/transactions_cubit.dart';
 import '/features/transactions/presentation/bloc/transactions/transactions_state.dart';
@@ -73,11 +73,11 @@ class _ContactDetailViewState extends State<_ContactDetailView> with SingleTicke
     await context.read<ContactDetailCubit>().refresh();
   }
 
-  Future<void> _openAddTransaction(int ledgerId) async {
+  Future<void> _openAddTransaction(int ledgerId, String currency) async {
     final ok = await context.pushNamed(
       RoutesNames.transactionForm,
       pathParameters: {'contactId': '${widget.contactId}'},
-      extra: {'ledgerId': ledgerId},
+      extra: {'ledgerId': ledgerId, 'currency': currency},
     );
     if (ok == true && mounted) await _refreshAll();
   }
@@ -197,7 +197,7 @@ class _ContactDetailViewState extends State<_ContactDetailView> with SingleTicke
         ),
         floatingActionButton: (_tab.index == 0 && currentLedger != null)
             ? FloatingActionButton(
-                onPressed: () => _openAddTransaction(currentLedger.id),
+                onPressed: () => _openAddTransaction(currentLedger.id, currentLedger.currency),
                 child: const Icon(Icons.add),
               )
             : null,
@@ -251,7 +251,8 @@ class _ContactDetailViewState extends State<_ContactDetailView> with SingleTicke
   }
 }
 
-/// Header card: the lend-vs-borrow chart from the summary endpoint.
+/// Compact rings row at the very top of the account: Received · Gave · Balance
+/// for the primary currency (from the summary endpoint).
 class _Header extends StatelessWidget {
   const _Header();
 
@@ -259,20 +260,56 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<SummaryCubit, SummaryState>(
       builder: (context, state) {
-        final primary = state.primary;
-        return Card(
-          margin: const EdgeInsets.all(16),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: primary == null || primary.isEmpty
-                ? Row(
-                    children: [
-                      Icon(Icons.pie_chart_outline, color: context.colors.outline),
-                      const SizedBox(width: 12),
-                      Text(context.tr(TranslationKeys.settled), style: context.text.bodyMedium),
-                    ],
-                  )
-                : LendBorrowChart(summary: primary),
+        final s = state.primary;
+        if (s == null || s.isEmpty) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+            child: Row(
+              children: [
+                Icon(Icons.check_circle_outline, color: context.colors.outline),
+                const SizedBox(width: 12),
+                Text(context.tr(TranslationKeys.settled), style: context.text.bodyMedium),
+              ],
+            ),
+          );
+        }
+
+        final received = s.receivedMinor;
+        final gave = s.gaveMinor;
+        final net = s.netMinor;
+        final total = received + gave;
+        double frac(int v) => total == 0 ? 0.0 : v.abs() / total;
+        String fmt(int m) => MoneyFormatter.formatWithCurrency(m, s.currency);
+        final netColor = net > 0
+            ? context.semantic.success
+            : net < 0
+                ? context.colors.error
+                : context.colors.onSurface;
+
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              StatCircle(
+                label: context.tr(TranslationKeys.received),
+                value: fmt(received),
+                color: context.semantic.success,
+                fraction: frac(received),
+              ),
+              StatCircle(
+                label: context.tr(TranslationKeys.gave),
+                value: fmt(gave),
+                color: context.colors.error,
+                fraction: frac(gave),
+              ),
+              StatCircle(
+                label: context.tr(TranslationKeys.colBalance),
+                value: fmt(net),
+                color: netColor,
+                fraction: total == 0 ? 0.0 : net.abs() / total,
+              ),
+            ],
           ),
         );
       },

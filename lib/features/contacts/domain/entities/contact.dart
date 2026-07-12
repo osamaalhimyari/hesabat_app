@@ -24,6 +24,29 @@ class Contact extends Equatable {
 
   bool get hasMultipleCurrencies => outstanding.length > 1;
 
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'phone': phone,
+        'photoUrl': photoUrl,
+        'source': source,
+        'outstanding': outstanding.map((e) => e.toJson()).toList(),
+      };
+
+  static Contact fromJson(Map<String, dynamic> j) => Contact(
+        id: (j['id'] as num?)?.toInt() ?? 0,
+        name: j['name']?.toString() ?? '',
+        phone: j['phone']?.toString(),
+        photoUrl: j['photoUrl']?.toString(),
+        source: j['source']?.toString() ?? 'manual',
+        outstanding: j['outstanding'] is List
+            ? (j['outstanding'] as List)
+                .whereType<Map>()
+                .map((m) => CurrencyBalance.fromJson(Map<String, dynamic>.from(m)))
+                .toList()
+            : const [],
+      );
+
   @override
   List<Object?> get props => [id, name, phone, photoUrl, source, outstanding];
 }

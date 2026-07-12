@@ -6,10 +6,13 @@ import '/core/localization/translation_keys.dart';
 import '/core/utils/money_formatter.dart';
 import '../../domain/entities/transaction.dart';
 import '../../domain/entities/transaction_type.dart';
+import 'tx_type_visuals.dart';
 
-/// The ledger rendered as a table: Date · Type · Amount (signed, colored) ·
-/// running Balance, with a sticky totals footer. Rows are tappable to edit.
-class LedgerTable extends StatelessWidget {
+/// The ledger rendered as a table: Date · Type · Amount (signed by cash flow,
+/// colored) · running Balance (moves only on debt rows), with a Received/Gave/
+/// Balance footer. A filter chips row narrows to a type or category; the running
+/// balance recomputes over the filtered view. Rows are tappable to edit.
+class LedgerTable extends StatefulWidget {
   const LedgerTable({
     super.key,
     required this.transactions,
@@ -22,38 +25,79 @@ class LedgerTable extends StatelessWidget {
   final void Function(Transaction tx)? onRowTap;
 
   @override
+  State<LedgerTable> createState() => _LedgerTableState();
+}
+
+class _LedgerTableState extends State<LedgerTable> {
+  /// null = all; a [TxType] filters by type; a [String] filters by category name.
+  Object? _filter;
+
+  bool _matches(Transaction t) {
+    final f = _filter;
+    if (f == null) return true;
+    if (f is TxType) return t.type == f;
+    if (f is String) return t.categoryName == f;
+    return true;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    // Running balance + totals (transactions arrive chronological ascending).
+    final currency = widget.currency;
+    // A ledger is single-currency; guard against summing across currencies.
+    final inCurrency = widget.transactions
+        .where((t) => t.currency.toUpperCase() == currency.toUpperCase())
+        .toList(growable: false);
+
+    // Chips: the types and categories actually present in the ledger.
+    final typesPresent = <TxType>[];
+    for (final t in inCurrency) {
+      if (!typesPresent.contains(t.type)) typesPresent.add(t.type);
+    }
+    final categoriesPresent = <String>[];
+    for (final t in inCurrency) {
+      final c = t.categoryName;
+      if (c != null && c.isNotEmpty && !categoriesPresent.contains(c)) categoriesPresent.add(c);
+    }
+
+    // Running balance + totals over the FILTERED view (chronological ascending).
     var running = 0;
-    var totalIn = 0;
-    var totalOut = 0;
+    var received = 0;
+    var gave = 0;
     final rows = <_RowData>[];
-    for (final t in transactions) {
-      running += t.signedMinor;
-      if (t.type.isInflow) {
-        totalIn += t.amountMinor;
+    for (final t in inCurrency) {
+      if (!_matches(t)) continue;
+      running += t.signedMinor; // 0 for receipt/expense — balance only moves on debt rows
+      if (t.type.cashSign > 0) {
+        received += t.amountMinor;
       } else {
-        totalOut += t.amountMinor;
+        gave += t.amountMinor;
       }
       rows.add(_RowData(t, running));
     }
 
     return Column(
       children: [
+        if (typesPresent.isNotEmpty || categoriesPresent.isNotEmpty)
+          _FilterBar(
+            types: typesPresent,
+            categories: categoriesPresent,
+            selected: _filter,
+            onSelect: (f) => setState(() => _filter = f),
+          ),
         const _HeaderRow(),
         const Divider(height: 1),
         Expanded(
-          child: transactions.isEmpty
+          child: rows.isEmpty
               ? _Empty()
               : ListView.separated(
                   padding: EdgeInsets.zero,
                   itemCount: rows.length,
                   separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: (_, i) => _EntryRow(row: rows[i], currency: currency, onTap: onRowTap),
+                  itemBuilder: (_, i) => _EntryRow(row: rows[i], currency: currency, onTap: widget.onRowTap),
                 ),
         ),
         const Divider(height: 1),
-        _TotalsFooter(totalIn: totalIn, totalOut: totalOut, net: running, currency: currency),
+        _TotalsFooter(received: received, gave: gave, net: running, currency: currency),
       ],
     );
   }
@@ -63,6 +107,47 @@ class _RowData {
   const _RowData(this.tx, this.balanceMinor);
   final Transaction tx;
   final int balanceMinor;
+}
+
+class _FilterBar extends StatelessWidget {
+  const _FilterBar({
+    required this.types,
+    required this.categories,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final List<TxType> types;
+  final List<String> categories;
+  final Object? selected;
+  final ValueChanged<Object?> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 48,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        children: [
+          _chip(context, label: context.tr(TranslationKeys.allCurrencies), value: null),
+          for (final t in types) _chip(context, label: context.tr(t.labelKey), value: t),
+          for (final c in categories) _chip(context, label: c, value: c),
+        ],
+      ),
+    );
+  }
+
+  Widget _chip(BuildContext context, {required String label, required Object? value}) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: selected == value,
+        onSelected: (_) => onSelect(value),
+      ),
+    );
+  }
 }
 
 class _HeaderRow extends StatelessWidget {
@@ -95,7 +180,8 @@ class _EntryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tx = row.tx;
-    final inflow = tx.type.isInflow;
+    // Amount sign/color follow the cash flow: money to me is +green, out is −red.
+    final inflow = tx.type.cashSign > 0;
     final amountColor = inflow ? context.semantic.success : context.colors.error;
     final balanceColor = row.balanceMinor > 0
         ? context.semantic.success
@@ -116,7 +202,13 @@ class _EntryRow extends StatelessWidget {
                 children: [
                   _TypeDot(type: tx.type),
                   const SizedBox(width: 6),
-                  Flexible(child: Text(context.tr(tx.type.labelKey), overflow: TextOverflow.ellipsis, style: context.text.bodyMedium)),
+                  Flexible(
+                    child: Text(
+                      context.tr(tx.type.labelKey),
+                      overflow: TextOverflow.ellipsis,
+                      style: context.text.bodyMedium,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -149,26 +241,24 @@ class _TypeDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = switch (type) {
-      TxType.lend => context.semantic.success,
-      TxType.borrow => context.colors.error,
-      TxType.receipt => context.semantic.info,
-      TxType.expense => context.semantic.warning,
-    };
-    return Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle));
+    return Container(
+      width: 8,
+      height: 8,
+      decoration: BoxDecoration(color: txTypeColor(context, type), shape: BoxShape.circle),
+    );
   }
 }
 
 class _TotalsFooter extends StatelessWidget {
   const _TotalsFooter({
-    required this.totalIn,
-    required this.totalOut,
+    required this.received,
+    required this.gave,
     required this.net,
     required this.currency,
   });
 
-  final int totalIn;
-  final int totalOut;
+  final int received;
+  final int gave;
   final int net;
   final String currency;
 
@@ -185,9 +275,9 @@ class _TotalsFooter extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          _Total(label: context.tr(TranslationKeys.totalIn), value: MoneyFormatter.format(totalIn, currency), color: context.semantic.success),
-          _Total(label: context.tr(TranslationKeys.totalOut), value: MoneyFormatter.format(totalOut, currency), color: context.colors.error),
-          _Total(label: context.tr(TranslationKeys.net), value: MoneyFormatter.formatWithCurrency(net, currency), color: netColor),
+          _Total(label: context.tr(TranslationKeys.received), value: MoneyFormatter.format(received, currency), color: context.semantic.success),
+          _Total(label: context.tr(TranslationKeys.gave), value: MoneyFormatter.format(gave, currency), color: context.colors.error),
+          _Total(label: context.tr(TranslationKeys.colBalance), value: MoneyFormatter.formatWithCurrency(net, currency), color: netColor),
         ],
       ),
     );

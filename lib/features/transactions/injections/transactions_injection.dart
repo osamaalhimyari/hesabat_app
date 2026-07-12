@@ -1,7 +1,6 @@
 import 'package:get_it/get_it.dart';
 
 import '/core/network/api_client.dart';
-import '/features/ledgers/domain/repositories/ledgers_repository.dart';
 import '../data/datasources/transactions_remote_datasource.dart';
 import '../data/repositories/transactions_repository_impl.dart';
 import '../domain/repositories/transactions_repository.dart';
@@ -24,7 +23,7 @@ Future<void> injectTransactionsSingletons(GetIt sl) async {
   sl.registerLazySingleton<GetTransactionsUseCase>(() => GetTransactionsUseCase(sl<TransactionsRepository>()));
   sl.registerLazySingleton<GetFeedUseCase>(() => GetFeedUseCase(sl<TransactionsRepository>()));
   sl.registerLazySingleton<SaveTransactionUseCase>(
-    () => SaveTransactionUseCase(sl<TransactionsRepository>(), sl<LedgersRepository>()),
+    () => SaveTransactionUseCase(sl<TransactionsRepository>()),
   );
   sl.registerLazySingleton<DeleteTransactionUseCase>(() => DeleteTransactionUseCase(sl<TransactionsRepository>()));
 }

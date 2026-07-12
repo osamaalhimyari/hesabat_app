@@ -42,25 +42,45 @@ class TranslationKeys {
   static const borrow = 'borrow';
   static const receipt = 'receipt';
   static const expense = 'expense';
+  static const repaymentReceived = 'repayment_received';
+  static const repaymentMade = 'repayment_made';
 
   // Per-type explanatory note cards (shown under the type picker)
-  static const lendNote = 'lend_note';
-  static const borrowNote = 'borrow_note';
-  static const receiptNote = 'receipt_note';
-  static const expenseNote = 'expense_note';
-  static const receiptNoteSettle = 'receipt_note_settle';
-  static const expenseNoteSettle = 'expense_note_settle';
+  static const noteLend = 'note_lend';
+  static const noteBorrow = 'note_borrow';
+  static const noteReceipt = 'note_receipt';
+  static const noteExpense = 'note_expense';
+  static const noteRepaymentReceived = 'note_repayment_received';
+  static const noteRepaymentMade = 'note_repayment_made';
 
-  // Settle-a-debt toggle + person picker (personal receipt/expense)
-  static const settleDebt = 'settle_debt';
-  static const settleDebtHint = 'settle_debt_hint';
+  // Person picker (required for the four debt types)
   static const selectPerson = 'select_person';
+
+  // General entry: link a contact (informational), currency
+  static const linkContact = 'link_contact';
+  static const currency = 'currency';
+  static const allCurrencies = 'all_currencies';
+  static const contactRequired = 'contact_required';
+
+  // Categories
+  static const categories = 'categories';
+  static const category = 'category';
+  static const addCategory = 'add_category';
+  static const categoryName = 'category_name';
+  static const noCategories = 'no_categories';
+  static const none = 'none';
+  static const categoryExists = 'category_exists';
 
   // Dashboard / overview
   static const overview = 'overview';
   static const myMoney = 'my_money';
   static const toPay = 'to_pay';
   static const toReceive = 'to_receive';
+  static const netWorth = 'net_worth';
+
+  // Account (contact) header rings
+  static const received = 'received';
+  static const gave = 'gave';
 
   // Global transactions feed
   static const allTransactions = 'all_transactions';
@@ -137,6 +157,8 @@ class TranslationKeys {
   static const errorRequestFailed = 'error_request_failed';
   static const unauthorized = 'unauthorized';
   static const validationFailed = 'validation_failed';
+  static const repaymentExceedsDebt = 'repayment_exceeds_debt';
+  static const cashNegativeWarn = 'cash_negative_warn';
   static const invalidCredentials = 'invalid_credentials';
   static const fieldRequired = 'field_required';
   static const emailInvalid = 'email_invalid';

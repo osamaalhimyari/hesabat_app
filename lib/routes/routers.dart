@@ -96,6 +96,7 @@ final router = GoRouter(
                 final extra = state.extra is Map ? state.extra as Map : const {};
                 return TransactionFormPage(
                   ledgerId: (extra['ledgerId'] as num?)?.toInt(),
+                  ledgerCurrency: extra['currency']?.toString(),
                   existing: extra['existing'] as Transaction?,
                 );
               },

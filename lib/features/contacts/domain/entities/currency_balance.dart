@@ -11,6 +11,13 @@ class CurrencyBalance extends Equatable {
   bool get owedToUser => balanceMinor > 0;
   bool get owedByUser => balanceMinor < 0;
 
+  Map<String, dynamic> toJson() => {'currency': currency, 'balanceMinor': balanceMinor};
+
+  static CurrencyBalance fromJson(Map<String, dynamic> j) => CurrencyBalance(
+        currency: j['currency']?.toString() ?? 'USD',
+        balanceMinor: (j['balanceMinor'] as num?)?.toInt() ?? 0,
+      );
+
   @override
   List<Object?> get props => [currency, balanceMinor];
 }

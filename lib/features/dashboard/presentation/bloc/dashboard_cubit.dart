@@ -1,11 +1,15 @@
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:hydrated_bloc/hydrated_bloc.dart';
 
+import '/core/cache/cache_scope.dart';
 import '/core/UseCase/usecase.dart';
+import '../../domain/entities/overview.dart';
 import '../../domain/usecases/get_overview_usecase.dart';
 import 'dashboard_state.dart';
 
 /// Owns the Home dashboard overview (cash wallet + to-pay/to-receive circles).
-class DashboardCubit extends Cubit<DashboardState> {
+/// Persisted via [HydratedCubit] so the last-known figures show instantly on
+/// launch (and offline) while a fresh [load] refreshes in the background.
+class DashboardCubit extends HydratedCubit<DashboardState> {
   DashboardCubit(this._getOverview) : super(const DashboardState());
 
   final GetOverviewUseCase _getOverview;
@@ -20,4 +24,21 @@ class DashboardCubit extends Cubit<DashboardState> {
   }
 
   Future<void> refresh() => load();
+
+  @override
+  DashboardState? fromJson(Map<String, dynamic> json) {
+    if (!CacheScope.ownedByCurrentUser(json)) return null;
+    final o = json['overview'];
+    if (o is! Map) return null;
+    return DashboardState(
+      status: DashboardStatus.success,
+      overview: Overview.fromJson(Map<String, dynamic>.from(o)),
+    );
+  }
+
+  @override
+  Map<String, dynamic>? toJson(DashboardState state) {
+    final o = state.overview;
+    return o == null ? null : CacheScope.stamp({'overview': o.toJson()});
+  }
 }

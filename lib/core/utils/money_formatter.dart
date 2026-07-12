@@ -28,6 +28,14 @@ class MoneyFormatter {
   static String formatWithCurrency(int minor, String currency) =>
       '${format(minor, currency)} ${currency.toUpperCase()}';
 
+  /// Parse a human amount ("12.50") into integer minor units for [currency].
+  /// Returns 0 when the string isn't a number.
+  static int toMinor(String amount, String currency) {
+    final v = double.tryParse(amount.trim());
+    if (v == null) return 0;
+    return (v * _pow10(exponent(currency))).round();
+  }
+
   static int _pow10(int e) {
     var r = 1;
     for (var i = 0; i < e; i++) {

@@ -14,6 +14,8 @@ class CurrencySummaryModel {
       borrowMinor: _minor(totals['borrow']),
       receiptMinor: _minor(totals['receipt']),
       expenseMinor: _minor(totals['expense']),
+      repaymentReceivedMinor: _minor(totals['repaymentReceived'] ?? totals['repayment_received']),
+      repaymentMadeMinor: _minor(totals['repaymentMade'] ?? totals['repayment_made']),
       netMinor: _minor(net),
       direction: net['direction']?.toString() ?? 'settled',
     );

@@ -8,16 +8,16 @@ import '/core/localization/translation_keys.dart';
 import '/core/utils/money_formatter.dart';
 import '/features/dashboard/presentation/bloc/dashboard_cubit.dart';
 import '/features/dashboard/presentation/bloc/dashboard_state.dart';
-import '/features/dashboard/presentation/widgets/stat_circle.dart';
+import '/features/dashboard/presentation/widgets/overview_pager.dart';
 import '/injections/injection.dart';
 import '/routes/routes_names.dart';
 import '../../domain/entities/transaction.dart';
-import '../../domain/entities/transaction_type.dart';
 import '../bloc/transactions_feed/transactions_feed_cubit.dart';
 import '../bloc/transactions_feed/transactions_feed_state.dart';
+import '../widgets/tx_type_visuals.dart';
 
 /// The global feed — every transaction across all contacts + personal, newest
-/// first, under an overall-balance header. Reached by tapping the dashboard.
+/// first, with a multi-currency overview on top and a per-currency filter.
 class AllTransactionsPage extends StatelessWidget {
   const AllTransactionsPage({super.key});
 
@@ -33,14 +33,32 @@ class AllTransactionsPage extends StatelessWidget {
   }
 }
 
-class _AllTransactionsView extends StatelessWidget {
+class _AllTransactionsView extends StatefulWidget {
   const _AllTransactionsView();
 
-  Future<void> _refresh(BuildContext context) async {
+  @override
+  State<_AllTransactionsView> createState() => _AllTransactionsViewState();
+}
+
+class _AllTransactionsViewState extends State<_AllTransactionsView> {
+  String? _filter; // null = all currencies
+  String? _categoryFilter; // null = all categories
+
+  Future<void> _refresh() async {
     await Future.wait([
       context.read<TransactionsFeedCubit>().refresh(),
       context.read<DashboardCubit>().refresh(),
     ]);
+  }
+
+  Future<void> _openRow(Transaction tx) async {
+    if (tx.isPersonal) {
+      final ok = await context.pushNamed(RoutesNames.globalTransactionForm, extra: {'existing': tx});
+      if (ok == true && mounted) await _refresh();
+    } else if (tx.contactId != null) {
+      await context.pushNamed(RoutesNames.contactDetail, pathParameters: {'contactId': '${tx.contactId}'});
+      if (mounted) await _refresh();
+    }
   }
 
   @override
@@ -50,13 +68,13 @@ class _AllTransactionsView extends StatelessWidget {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () async {
           final ok = await context.pushNamed(RoutesNames.globalTransactionForm);
-          if (ok == true && context.mounted) await _refresh(context);
+          if (ok == true && mounted) await _refresh();
         },
         icon: const Icon(Icons.add),
         label: Text(context.tr(TranslationKeys.addEntry)),
       ),
       body: RefreshIndicator(
-        onRefresh: () => _refresh(context),
+        onRefresh: _refresh,
         child: Column(
           children: [
             const _OverviewHeader(),
@@ -71,20 +89,49 @@ class _AllTransactionsView extends StatelessWidget {
                     return _Message(
                       text: context.tr(state.errorKey ?? TranslationKeys.errorUnknown),
                       actionLabel: context.tr(TranslationKeys.retry),
-                      onAction: () => _refresh(context),
+                      onAction: _refresh,
                     );
                   }
                   if (state.transactions.isEmpty) {
                     return _Message(text: context.tr(TranslationKeys.noEntries));
                   }
-                  return ListView.separated(
-                    padding: const EdgeInsets.only(bottom: 96),
-                    itemCount: state.transactions.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1, indent: 16),
-                    itemBuilder: (_, i) => _FeedRow(
-                      tx: state.transactions[i],
-                      onTap: () => _openRow(context, state.transactions[i]),
-                    ),
+
+                  final currencies = (state.transactions.map((t) => t.currency).toSet().toList()..sort());
+                  final categories = (state.transactions
+                      .map((t) => t.categoryName)
+                      .whereType<String>()
+                      .where((c) => c.isNotEmpty)
+                      .toSet()
+                      .toList()
+                    ..sort());
+                  // Filters compose: currency AND category.
+                  final shown = state.transactions.where((t) {
+                    if (_filter != null && t.currency != _filter) return false;
+                    if (_categoryFilter != null && t.categoryName != _categoryFilter) return false;
+                    return true;
+                  }).toList(growable: false);
+
+                  return Column(
+                    children: [
+                      if (currencies.length > 1) _CurrencyFilter(
+                        currencies: currencies,
+                        selected: _filter,
+                        onSelect: (c) => setState(() => _filter = c),
+                      ),
+                      if (categories.isNotEmpty) _CategoryFilter(
+                        categories: categories,
+                        selected: _categoryFilter,
+                        onSelect: (c) => setState(() => _categoryFilter = c),
+                      ),
+                      Expanded(
+                        child: ListView.separated(
+                          padding: const EdgeInsets.only(bottom: 96),
+                          itemCount: shown.length,
+                          separatorBuilder: (_, _) => const Divider(height: 1, indent: 16),
+                          itemBuilder: (_, i) => _FeedRow(tx: shown[i], onTap: () => _openRow(shown[i])),
+                        ),
+                      ),
+                    ],
                   );
                 },
               ),
@@ -93,19 +140,6 @@ class _AllTransactionsView extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  Future<void> _openRow(BuildContext context, Transaction tx) async {
-    if (tx.isPersonal) {
-      final ok = await context.pushNamed(RoutesNames.globalTransactionForm, extra: {'existing': tx});
-      if (ok == true && context.mounted) await _refresh(context);
-    } else if (tx.contactId != null) {
-      await context.pushNamed(
-        RoutesNames.contactDetail,
-        pathParameters: {'contactId': '${tx.contactId}'},
-      );
-      if (context.mounted) await _refresh(context);
-    }
   }
 }
 
@@ -117,35 +151,89 @@ class _OverviewHeader extends StatelessWidget {
     return BlocBuilder<DashboardCubit, DashboardState>(
       builder: (context, state) {
         final o = state.overview;
-        final currency = o?.currency ?? '';
-        String fmt(int minor) => currency.isEmpty
-            ? MoneyFormatter.format(minor, 'USD')
-            : MoneyFormatter.formatWithCurrency(minor, currency);
-        final cash = o?.cashMinor ?? 0;
         return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              StatCircle(
-                label: context.tr(TranslationKeys.myMoney),
-                value: fmt(cash),
-                color: cash < 0 ? context.colors.error : context.semantic.info,
-              ),
-              StatCircle(
-                label: context.tr(TranslationKeys.toReceive),
-                value: fmt(o?.toReceiveMinor ?? 0),
-                color: context.semantic.success,
-              ),
-              StatCircle(
-                label: context.tr(TranslationKeys.toPay),
-                value: fmt(o?.toPayMinor ?? 0),
-                color: context.colors.error,
-              ),
-            ],
-          ),
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: o == null
+              ? const SizedBox(height: 290, child: Center(child: CircularProgressIndicator()))
+              : OverviewPager(overview: o),
         );
       },
+    );
+  }
+}
+
+class _CurrencyFilter extends StatelessWidget {
+  const _CurrencyFilter({required this.currencies, required this.selected, required this.onSelect});
+
+  final List<String> currencies;
+  final String? selected;
+  final ValueChanged<String?> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 48,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              label: Text(context.tr(TranslationKeys.allCurrencies)),
+              selected: selected == null,
+              onSelected: (_) => onSelect(null),
+            ),
+          ),
+          for (final c in currencies)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                label: Text(c),
+                selected: selected == c,
+                onSelected: (_) => onSelect(c),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CategoryFilter extends StatelessWidget {
+  const _CategoryFilter({required this.categories, required this.selected, required this.onSelect});
+
+  final List<String> categories;
+  final String? selected;
+  final ValueChanged<String?> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 48,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              label: Text(context.tr(TranslationKeys.allCurrencies)),
+              selected: selected == null,
+              onSelected: (_) => onSelect(null),
+            ),
+          ),
+          for (final c in categories)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                label: Text(c),
+                selected: selected == c,
+                onSelected: (_) => onSelect(c),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -156,31 +244,30 @@ class _FeedRow extends StatelessWidget {
   final Transaction tx;
   final VoidCallback? onTap;
 
-  /// Money-in (green +) vs money-out (red −). Personal entries use the cash
-  /// convention (receipt in, expense out); debt entries follow the ledger.
-  bool get _inflow => tx.isPersonal ? tx.type == TxType.receipt : tx.type.isInflow;
-
   @override
   Widget build(BuildContext context) {
-    final color = switch (tx.type) {
-      TxType.lend => context.semantic.success,
-      TxType.borrow => context.colors.error,
-      TxType.receipt => context.semantic.info,
-      TxType.expense => context.semantic.warning,
-    };
-    final amountColor = _inflow ? context.semantic.success : context.colors.error;
+    // Sign follows the cash flow: money to me is +green, money out is −red.
+    final inflow = tx.type.cashSign > 0;
+    final amountColor = inflow ? context.semantic.success : context.colors.error;
     final who = tx.contactName ?? context.tr(TranslationKeys.personal);
+    final category = tx.categoryName;
+    final subtitle = [
+      context.tr(tx.type.labelKey),
+      if (category != null && category.isNotEmpty) category,
+      DateFormat.yMMMd().format(tx.occurredAt),
+    ].join(' · ');
 
     return ListTile(
       onTap: onTap,
-      leading: Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-      title: Text(who, style: context.text.bodyLarge),
-      subtitle: Text(
-        '${context.tr(tx.type.labelKey)} · ${DateFormat.yMMMd().format(tx.occurredAt)}',
-        style: context.text.bodySmall,
+      leading: Container(
+        width: 10,
+        height: 10,
+        decoration: BoxDecoration(color: txTypeColor(context, tx.type), shape: BoxShape.circle),
       ),
+      title: Text(who, style: context.text.bodyLarge),
+      subtitle: Text(subtitle, style: context.text.bodySmall),
       trailing: Text(
-        '${_inflow ? '+' : '−'}${MoneyFormatter.formatWithCurrency(tx.amountMinor, tx.currency)}',
+        '${inflow ? '+' : '−'}${MoneyFormatter.formatWithCurrency(tx.amountMinor, tx.currency)}',
         style: context.text.bodyMedium?.copyWith(color: amountColor, fontWeight: FontWeight.w600),
       ),
     );

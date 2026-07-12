@@ -3,41 +3,59 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '/core/constants/currencies.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
+import '/core/UseCase/usecase.dart';
+import '/core/utils/money_formatter.dart';
+import '/features/auth/presentation/bloc/auth/auth_cubit.dart';
+import '/features/categories/domain/entities/category.dart';
+import '/features/categories/domain/usecases/get_categories_usecase.dart';
 import '/features/contacts/domain/entities/contact.dart';
 import '/features/contacts/domain/usecases/get_contacts_usecase.dart';
+import '/features/dashboard/presentation/bloc/dashboard_cubit.dart';
 import '/injections/injection.dart';
 import '../../domain/entities/transaction.dart';
 import '../../domain/entities/transaction_type.dart';
 import '../../domain/usecases/save_transaction_usecase.dart';
 import '../bloc/transaction_form/transaction_form_cubit.dart';
 import '../bloc/transaction_form/transaction_form_state.dart';
+import '../widgets/tx_type_visuals.dart';
 
-/// Add/edit a transaction. Three contexts:
-///   - [ledgerId] set   → an entry on a contact's ledger (contact-detail flow).
-///   - no ledger        → a PERSONAL cash entry (receipt/expense), with an
-///                        optional "settle a person's debt" toggle.
-///   - [existing] set   → edit (type/amount/date/note only).
+/// Marker returned by the category picker to clear the current tag.
+const _kNoneCategory = Category(id: -1, name: '');
+
+/// Add/edit a transaction. Contexts:
+///   - [ledgerId] set  → an entry on a contact's ledger (contact-detail flow);
+///                       the person is fixed, all six types are available.
+///   - no ledger       → a general entry: any type, any currency. The four debt
+///                       types force a person link; receipt/expense may link a
+///                       person as an informational tag.
+///   - [existing] set  → edit (type/amount/date/note/currency/category).
 class TransactionFormPage extends StatelessWidget {
-  const TransactionFormPage({super.key, this.ledgerId, this.existing});
+  const TransactionFormPage({super.key, this.ledgerId, this.ledgerCurrency, this.existing});
 
   final int? ledgerId;
+
+  /// The preset ledger's currency (contact-detail context). A ledger is
+  /// single-currency, so entries here are fixed to it.
+  final String? ledgerCurrency;
   final Transaction? existing;
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider<TransactionFormCubit>(
       create: (_) => sl<TransactionFormCubit>(),
-      child: _TransactionFormView(ledgerId: ledgerId, existing: existing),
+      child: _TransactionFormView(ledgerId: ledgerId, ledgerCurrency: ledgerCurrency, existing: existing),
     );
   }
 }
 
 class _TransactionFormView extends StatefulWidget {
-  const _TransactionFormView({this.ledgerId, this.existing});
+  const _TransactionFormView({this.ledgerId, this.ledgerCurrency, this.existing});
 
   final int? ledgerId;
+  final String? ledgerCurrency;
   final Transaction? existing;
 
   @override
@@ -50,28 +68,32 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
   late final TextEditingController _note;
   late TxType _type;
   late DateTime _date;
+  late String _currency;
 
-  bool _settleDebt = false;
+  /// Optional informational contact link for receipt/expense in the general
+  /// flow. Debt types force a person link regardless of this flag.
+  bool _linkContact = false;
   int? _selectedContactId;
   String? _selectedContactName;
+
+  int? _categoryId;
+  String? _categoryName;
+
+  /// Cached (hydrated) dashboard overview — used for the soft negative-cash
+  /// warning without a network call. Never drives blocking logic.
+  DashboardCubit? _dashboard;
 
   static final _amountRegex = RegExp(r'^\d{1,12}(\.\d{1,4})?$');
 
   bool get _isEdit => widget.existing != null;
-
-  /// Whether the entry is bound to a specific ledger (contact-detail context).
   bool get _hasPresetLedger => widget.ledgerId != null;
 
-  /// In the personal context only receipt/expense make sense (lend/borrow are
-  /// debts and need a person via the contact-detail flow).
-  List<TxType> get _availableTypes =>
-      _hasPresetLedger ? TxType.values : const [TxType.receipt, TxType.expense];
+  /// The general "Add entry" flow (no preset ledger, creating a new entry) is
+  /// where the person-link controls appear.
+  bool get _isGeneralAdd => !_hasPresetLedger && !_isEdit;
 
-  /// The settle toggle only appears when creating a personal receipt/expense.
-  bool get _canSettle => !_hasPresetLedger && !_isEdit;
-
-  /// True when this entry moves a person's debt rather than the cash wallet.
-  bool get _isDebtEntry => _hasPresetLedger || _settleDebt;
+  /// Whether the general flow should send a contact link with this entry.
+  bool get _linksPerson => _isGeneralAdd && (_type.isDebtType || _linkContact);
 
   @override
   void initState() {
@@ -81,13 +103,30 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
     _date = e?.occurredAt ?? DateTime.now();
     _amount = TextEditingController(text: e?.amountDisplay ?? '');
     _note = TextEditingController(text: e?.note ?? '');
+    _categoryId = e?.categoryId;
+    _categoryName = e?.categoryName;
+    // A preset ledger dictates the currency; otherwise fall back to settings.
+    _currency = e?.currency ??
+        widget.ledgerCurrency ??
+        (sl<AuthCubit>().state.user?.defaultCurrency ?? 'USD');
+    // Hydrated singleton-free instance: reads the last cached overview.
+    _dashboard = sl<DashboardCubit>();
   }
 
   @override
   void dispose() {
     _amount.dispose();
     _note.dispose();
+    _dashboard?.close();
     super.dispose();
+  }
+
+  void _onTypeSelected(TxType t) {
+    setState(() {
+      _type = t;
+      // Debt types are inherently between two people — force the person link on.
+      if (_isGeneralAdd && t.isDebtType) _linkContact = true;
+    });
   }
 
   Future<void> _pickDate() async {
@@ -98,6 +137,28 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
       lastDate: DateTime(2100),
     );
     if (picked != null) setState(() => _date = picked);
+  }
+
+  Future<void> _pickCurrency() async {
+    final lang = Localizations.localeOf(context).languageCode;
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final c in kCurrencies)
+              ListTile(
+                title: Text('${c.code} · ${c.name(lang)}'),
+                trailing: c.code == _currency ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(context, c.code),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked != null) setState(() => _currency = picked);
   }
 
   Future<void> _pickPerson() async {
@@ -139,45 +200,106 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
     }
   }
 
-  String _noteKeyForType(TxType t) {
-    switch (t) {
-      case TxType.lend:
-        return TranslationKeys.lendNote;
-      case TxType.borrow:
-        return TranslationKeys.borrowNote;
-      case TxType.receipt:
-        return _isDebtEntry ? TranslationKeys.receiptNoteSettle : TranslationKeys.receiptNote;
-      case TxType.expense:
-        return _isDebtEntry ? TranslationKeys.expenseNoteSettle : TranslationKeys.expenseNote;
-    }
+  Future<void> _pickCategory() async {
+    final res = await sl<GetCategoriesUseCase>()(const NoParams());
+    if (!mounted) return;
+    final cats = res.fold((_) => const <Category>[], (c) => c);
+    final picked = await showModalBottomSheet<Category>(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.block_outlined),
+              title: Text(context.tr(TranslationKeys.none)),
+              trailing: _categoryId == null ? const Icon(Icons.check) : null,
+              onTap: () => Navigator.pop(context, _kNoneCategory),
+            ),
+            const Divider(height: 1),
+            for (final c in cats)
+              ListTile(
+                leading: const Icon(Icons.label_outline),
+                title: Text(c.name),
+                trailing: c.id == _categoryId ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(context, c),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null) return;
+    setState(() {
+      if (picked.id == _kNoneCategory.id) {
+        _categoryId = null;
+        _categoryName = null;
+      } else {
+        _categoryId = picked.id;
+        _categoryName = picked.name;
+      }
+    });
   }
 
-  Color _colorForType(TxType t) => switch (t) {
-        TxType.lend => context.semantic.success,
-        TxType.borrow => context.colors.error,
-        TxType.receipt => context.semantic.info,
-        TxType.expense => context.semantic.warning,
-      };
+  /// Returns true if it's safe to proceed (either no risk, or the user
+  /// confirmed the soft negative-cash warning).
+  Future<bool> _confirmNegativeCash() async {
+    if (_type.cashSign >= 0) return true; // only cash-out entries can go negative
+    final overview = _dashboard?.state.overview;
+    if (overview == null) return true;
+    final cash = overview.cashFor(_currency);
+    final amount = MoneyFormatter.toMinor(_amount.text.trim(), _currency);
+    if (amount <= cash) return true;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        content: Text(context.tr(TranslationKeys.cashNegativeWarn)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(context.tr(TranslationKeys.cancel)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(context.tr(TranslationKeys.save)),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
+  }
 
-  void _submit() {
+  Future<void> _submit() async {
     FocusScope.of(context).unfocus();
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    final settling = _canSettle && _settleDebt;
-    if (settling && _selectedContactId == null) {
-      context.showSnack(context.tr(TranslationKeys.selectPerson));
-      return;
+    if (_isGeneralAdd) {
+      // Debt types require a person; receipt/expense only when the user links one.
+      if (_type.isDebtType && _selectedContactId == null) {
+        context.showSnack(context.tr(TranslationKeys.contactRequired));
+        return;
+      }
+      if (_linkContact && _selectedContactId == null) {
+        context.showSnack(context.tr(TranslationKeys.selectPerson));
+        return;
+      }
     }
+
+    if (!await _confirmNegativeCash() || !mounted) return;
 
     context.read<TransactionFormCubit>().submit(
           SaveTransactionParams(
             id: widget.existing?.id,
             ledgerId: widget.ledgerId,
-            contactId: settling ? _selectedContactId : null,
+            contactId: _linksPerson ? _selectedContactId : null,
             type: _type,
             amount: _amount.text.trim(),
             occurredAt: DateFormat('yyyy-MM-dd').format(_date),
             note: _note.text.trim().isEmpty ? null : _note.text.trim(),
+            currency: _currency,
+            categoryId: _categoryId,
+            // On edit, an explicit null clears an existing tag.
+            clearCategory: _isEdit && _categoryId == null && widget.existing?.categoryId != null,
           ),
         );
   }
@@ -185,6 +307,9 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
   @override
   Widget build(BuildContext context) {
     final title = _isEdit ? TranslationKeys.editTransaction : TranslationKeys.addTransaction;
+    // Debt types must be linked to a person — the toggle is then locked on.
+    final personRequired = _type.isDebtType;
+
     return Scaffold(
       appBar: AppBar(title: Text(context.tr(title))),
       body: SafeArea(
@@ -209,26 +334,41 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    for (final t in _availableTypes)
+                    for (final t in TxType.values)
                       ChoiceChip(
                         label: Text(context.tr(t.labelKey)),
                         selected: _type == t,
-                        onSelected: (_) => setState(() => _type = t),
+                        onSelected: (_) => _onTypeSelected(t),
                       ),
                   ],
                 ),
                 const SizedBox(height: 12),
-                _NoteCard(text: context.tr(_noteKeyForType(_type)), color: _colorForType(_type)),
-                if (_canSettle) ...[
+                _NoteCard(text: context.tr(_type.noteKey), color: txTypeColor(context, _type)),
+                // A preset ledger is single-currency, so the picker only appears
+                // for general/personal entries where the currency is free.
+                if (!_hasPresetLedger) ...[
+                  const SizedBox(height: 16),
+                  InkWell(
+                    onTap: _pickCurrency,
+                    child: InputDecorator(
+                      decoration: InputDecoration(
+                        labelText: context.tr(TranslationKeys.currency),
+                        suffixIcon: const Icon(Icons.arrow_drop_down),
+                      ),
+                      child: Text(_currency),
+                    ),
+                  ),
+                ],
+                if (_isGeneralAdd) ...[
                   const SizedBox(height: 8),
+                  // Debt types force the link on (locked); receipt/expense are free.
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    value: _settleDebt,
-                    onChanged: (v) => setState(() => _settleDebt = v),
-                    title: Text(context.tr(TranslationKeys.settleDebt)),
-                    subtitle: Text(context.tr(TranslationKeys.settleDebtHint)),
+                    value: _linksPerson,
+                    onChanged: personRequired ? null : (v) => setState(() => _linkContact = v),
+                    title: Text(context.tr(TranslationKeys.linkContact)),
                   ),
-                  if (_settleDebt)
+                  if (_linksPerson)
                     InkWell(
                       onTap: _pickPerson,
                       child: InputDecorator(
@@ -240,7 +380,19 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
                       ),
                     ),
                 ],
-                const SizedBox(height: 20),
+                const SizedBox(height: 12),
+                // Optional category tag (available in every context).
+                InkWell(
+                  onTap: _pickCategory,
+                  child: InputDecorator(
+                    decoration: InputDecoration(
+                      labelText: context.tr(TranslationKeys.category),
+                      suffixIcon: const Icon(Icons.arrow_drop_down),
+                    ),
+                    child: Text(_categoryName ?? context.tr(TranslationKeys.none)),
+                  ),
+                ),
+                const SizedBox(height: 12),
                 TextFormField(
                   controller: _amount,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),

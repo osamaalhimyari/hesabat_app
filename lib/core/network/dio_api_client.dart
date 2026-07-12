@@ -112,7 +112,11 @@ class DioApiClient implements ApiClient {
       case DioExceptionType.badResponse:
         final code = e.response?.statusCode ?? 0;
         final body = e.response?.data;
-        final serverMsg = (body is Map<String, dynamic>) ? body['message']?.toString() : null;
+        // Controllers signal machine-readable codes via `error`; fall back to
+        // the human `message`.
+        final serverMsg = (body is Map<String, dynamic>)
+            ? (body['error'] ?? body['message'])?.toString()
+            : null;
         if (code == 401) {
           return ServerException('unauthorized', statusCode: code, serverMessage: serverMsg);
         }

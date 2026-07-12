@@ -32,6 +32,8 @@ class TransactionModel {
       occurredAt: DateTime.tryParse(json['occurredAt']?.toString() ?? '') ?? DateTime.now(),
       note: _nullableString(json['note']),
       attachmentUrl: _nullableString(json['attachmentUrl']),
+      categoryId: (json['categoryId'] as num?)?.toInt(),
+      categoryName: _nullableString(json['categoryName']),
     );
   }
 

@@ -5,6 +5,8 @@ import '/core/constants/currencies.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
 import '/features/auth/presentation/bloc/auth/auth_cubit.dart';
+import '/features/categories/presentation/bloc/categories_cubit.dart';
+import '/features/categories/presentation/bloc/categories_state.dart';
 import '/injections/injection.dart';
 import '/logic/localization/locale_cubit.dart';
 import '/logic/theme/theme_cubit.dart';
@@ -48,6 +50,9 @@ class _SettingsView extends StatelessWidget {
               _LanguageTile(),
               _ThemeTile(),
               _CurrencyTile(),
+              Divider(height: 24),
+              _SectionHeader(TranslationKeys.categories),
+              _CategoriesSection(),
               Divider(height: 24),
               _SectionHeader(TranslationKeys.account),
               _AccountTiles(),
@@ -162,6 +167,96 @@ class _CurrencyTile extends StatelessWidget {
       },
     );
   }
+}
+
+/// Manages the user's transaction categories: lists them with delete icons and
+/// an "Add category" row that opens a name dialog. Owns its own [CategoriesCubit].
+class _CategoriesSection extends StatelessWidget {
+  const _CategoriesSection();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider<CategoriesCubit>(
+      create: (_) => sl<CategoriesCubit>()..load(),
+      child: BlocConsumer<CategoriesCubit, CategoriesState>(
+        listenWhen: (p, c) => p.status != c.status && c.status == CategoriesStatus.failure,
+        listener: (context, state) =>
+            context.showSnack(context.tr(state.errorKey ?? TranslationKeys.errorUnknown)),
+        builder: (context, state) {
+          final cubit = context.read<CategoriesCubit>();
+          return Column(
+            children: [
+              if (state.status == CategoriesStatus.loading && state.categories.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                )
+              else if (state.categories.isEmpty)
+                ListTile(
+                  dense: true,
+                  title: Text(
+                    context.tr(TranslationKeys.noCategories),
+                    style: context.text.bodyMedium?.copyWith(color: context.colors.onSurfaceVariant),
+                  ),
+                )
+              else
+                ...state.categories.map(
+                  (c) => ListTile(
+                    leading: const Icon(Icons.label_outline),
+                    title: Text(c.name),
+                    trailing: IconButton(
+                      icon: Icon(Icons.delete_outline, color: context.colors.error),
+                      onPressed: () => cubit.remove(c.id),
+                    ),
+                  ),
+                ),
+              ListTile(
+                leading: Icon(Icons.add, color: context.colors.primary),
+                title: Text(
+                  context.tr(TranslationKeys.addCategory),
+                  style: context.text.bodyLarge?.copyWith(color: context.colors.primary),
+                ),
+                onTap: () async {
+                  final name = await _showAddCategoryDialog(context);
+                  if (name != null && name.trim().isNotEmpty) await cubit.add(name);
+                },
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+Future<String?> _showAddCategoryDialog(BuildContext context) {
+  final controller = TextEditingController();
+  return showDialog<String>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(context.tr(TranslationKeys.addCategory)),
+      content: TextField(
+        controller: controller,
+        autofocus: true,
+        maxLength: 64,
+        decoration: InputDecoration(
+          labelText: context.tr(TranslationKeys.categoryName),
+          border: const OutlineInputBorder(),
+        ),
+        onSubmitted: (v) => Navigator.of(dialogContext).pop(v),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: Text(context.tr(TranslationKeys.cancel)),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(controller.text),
+          child: Text(context.tr(TranslationKeys.add)),
+        ),
+      ],
+    ),
+  );
 }
 
 class _AccountTiles extends StatelessWidget {

@@ -16,14 +16,20 @@ abstract class TransactionsRepository {
     required String amount,
     required String occurredAt,
     String? note,
+    String? currency,
+    int? categoryId,
   });
 
-  /// Create a personal (contact-less) cash entry — receipt or expense only.
-  Future<Either<Failure, Transaction>> createPersonal({
+  /// General "Add entry": optional [contactId] links a person (required for the
+  /// four debt types, informational for receipt/expense).
+  Future<Either<Failure, Transaction>> createGeneral({
     required TxType type,
     required String amount,
     required String occurredAt,
     String? note,
+    String? currency,
+    int? contactId,
+    int? categoryId,
   });
 
   Future<Either<Failure, Transaction>> update({
@@ -32,6 +38,9 @@ abstract class TransactionsRepository {
     String? amount,
     String? occurredAt,
     String? note,
+    String? currency,
+    int? categoryId,
+    bool clearCategory,
   });
 
   Future<Either<Failure, Unit>> delete(int id);

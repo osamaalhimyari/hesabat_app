@@ -7,6 +7,7 @@ import '/core/network/dio_api_client.dart';
 import '/core/services/locale_service.dart';
 import '/core/services/theme_service.dart';
 import '/features/auth/injections/auth_injection.dart';
+import '/features/categories/injections/categories_injection.dart';
 import '/features/contacts/injections/contacts_injection.dart';
 import '/features/dashboard/injections/dashboard_injection.dart';
 import '/features/ledgers/injections/ledgers_injection.dart';
@@ -45,6 +46,7 @@ Future<void> injectSingletons(GetIt sl) async {
 
   // ===== Feature singletons =====
   await injectAuthSingletons(sl);
+  await injectCategoriesSingletons(sl);
   await injectContactsSingletons(sl);
   await injectLedgersSingletons(sl);
   await injectTransactionsSingletons(sl);

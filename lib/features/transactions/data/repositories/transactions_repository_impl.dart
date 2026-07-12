@@ -27,25 +27,35 @@ class TransactionsRepositoryImpl implements TransactionsRepository {
     required String amount,
     required String occurredAt,
     String? note,
+    String? currency,
+    int? categoryId,
   }) => _guard(() => _remote.create(
     ledgerId: ledgerId,
     type: type,
     amount: amount,
     occurredAt: occurredAt,
     note: note,
+    currency: currency,
+    categoryId: categoryId,
   ));
 
   @override
-  Future<Either<Failure, Transaction>> createPersonal({
+  Future<Either<Failure, Transaction>> createGeneral({
     required TxType type,
     required String amount,
     required String occurredAt,
     String? note,
-  }) => _guard(() => _remote.createPersonal(
+    String? currency,
+    int? contactId,
+    int? categoryId,
+  }) => _guard(() => _remote.createGeneral(
     type: type,
     amount: amount,
     occurredAt: occurredAt,
     note: note,
+    currency: currency,
+    contactId: contactId,
+    categoryId: categoryId,
   ));
 
   @override
@@ -55,12 +65,18 @@ class TransactionsRepositoryImpl implements TransactionsRepository {
     String? amount,
     String? occurredAt,
     String? note,
+    String? currency,
+    int? categoryId,
+    bool clearCategory = false,
   }) => _guard(() => _remote.update(
     id: id,
     type: type,
     amount: amount,
     occurredAt: occurredAt,
     note: note,
+    currency: currency,
+    categoryId: categoryId,
+    clearCategory: clearCategory,
   ));
 
   @override
@@ -79,10 +95,20 @@ class TransactionsRepositoryImpl implements TransactionsRepository {
     }
   }
 
+  /// Server error codes we surface with a dedicated message.
+  static const _knownCodes = {
+    'repayment_exceeds_debt': TranslationKeys.repaymentExceedsDebt,
+    'contact_required': TranslationKeys.contactRequired,
+    'category_not_found': TranslationKeys.errorNotFound,
+  };
+
   Failure _map(ServerException e) {
     if (e.statusCode == 401) return const UnauthorizedFailure(TranslationKeys.unauthorized);
     if (e.statusCode == 404) return const NotFoundFailure(TranslationKeys.errorNotFound);
-    if (e.statusCode == 422) return const ValidationFailure(TranslationKeys.validationFailed);
+    if (e.statusCode == 422) {
+      final key = _knownCodes[e.serverMessage];
+      return ValidationFailure(key ?? TranslationKeys.validationFailed);
+    }
     return ServerFailure(e.message);
   }
 }
