@@ -34,7 +34,7 @@ class _OverviewPagerState extends State<OverviewPager> {
     return Column(
       children: [
         SizedBox(
-          height: 290,
+          height: 120,
           child: PageView(
             controller: _controller,
             onPageChanged: (i) => setState(() => _page = i),

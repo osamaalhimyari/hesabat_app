@@ -35,23 +35,24 @@ class CurrencySummary extends Equatable {
       repaymentReceivedMinor == 0 &&
       repaymentMadeMinor == 0;
 
-  /// Total money that came to the user in this ledger: what they took/received
-  /// from the contact + repayments the contact made back.
-  int get receivedMinor => borrowMinor + repaymentReceivedMinor + receiptMinor;
+  /// Total money actually received by the user (gifts/revenue only).
+  /// Excludes borrows and repayments — those are pure debt mechanics.
+  int get receivedMinor => receiptMinor;
 
-  /// Total money the user handed out in this ledger.
-  int get gaveMinor => lendMinor + repaymentMadeMinor + expenseMinor;
+  /// Total money actually given by the user (expenses only).
+  /// Excludes lending and repayments — those are pure debt mechanics.
+  int get gaveMinor => expenseMinor;
 
   @override
   List<Object?> get props => [
-        currency,
-        lendMinor,
-        borrowMinor,
-        receiptMinor,
-        expenseMinor,
-        repaymentReceivedMinor,
-        repaymentMadeMinor,
-        netMinor,
-        direction,
-      ];
+    currency,
+    lendMinor,
+    borrowMinor,
+    receiptMinor,
+    expenseMinor,
+    repaymentReceivedMinor,
+    repaymentMadeMinor,
+    netMinor,
+    direction,
+  ];
 }

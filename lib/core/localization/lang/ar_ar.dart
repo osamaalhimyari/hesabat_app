@@ -26,8 +26,8 @@ const Map<String, String> arAr = {
   'add_contact': 'إضافة جهة اتصال',
   'contact_name': 'الاسم',
   'phone': 'رقم الهاتف',
-  'owes_you': 'له عليك',
-  'you_owe': 'لك عليه',
+  'owes_you': 'عليه لك',
+  'you_owe': 'له عليك',
   'settled': 'مُسوّى',
 
   'lend': 'إقراض',
@@ -109,7 +109,8 @@ const Map<String, String> arAr = {
   'theme_light': 'فاتح',
   'theme_dark': 'داكن',
   'default_currency': 'العملة الافتراضية',
-  'default_currency_note': 'تُستخدم لتعبئة الدفاتر الجديدة. لا تتغيّر الأرصدة الحالية.',
+  'default_currency_note':
+      'تُستخدم لتعبئة الدفاتر الجديدة. لا تتغيّر الأرصدة الحالية.',
   'select_currency': 'اختر العملة',
   'search_currency': 'ابحث عن عملة',
   'logout_confirm': 'تسجيل الخروج من حسابك؟',

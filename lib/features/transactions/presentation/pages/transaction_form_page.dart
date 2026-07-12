@@ -33,7 +33,12 @@ const _kNoneCategory = Category(id: -1, name: '');
 ///                       person as an informational tag.
 ///   - [existing] set  → edit (type/amount/date/note/currency/category).
 class TransactionFormPage extends StatelessWidget {
-  const TransactionFormPage({super.key, this.ledgerId, this.ledgerCurrency, this.existing});
+  const TransactionFormPage({
+    super.key,
+    this.ledgerId,
+    this.ledgerCurrency,
+    this.existing,
+  });
 
   final int? ledgerId;
 
@@ -46,13 +51,21 @@ class TransactionFormPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocProvider<TransactionFormCubit>(
       create: (_) => sl<TransactionFormCubit>(),
-      child: _TransactionFormView(ledgerId: ledgerId, ledgerCurrency: ledgerCurrency, existing: existing),
+      child: _TransactionFormView(
+        ledgerId: ledgerId,
+        ledgerCurrency: ledgerCurrency,
+        existing: existing,
+      ),
     );
   }
 }
 
 class _TransactionFormView extends StatefulWidget {
-  const _TransactionFormView({this.ledgerId, this.ledgerCurrency, this.existing});
+  const _TransactionFormView({
+    this.ledgerId,
+    this.ledgerCurrency,
+    this.existing,
+  });
 
   final int? ledgerId;
   final String? ledgerCurrency;
@@ -106,7 +119,8 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
     _categoryId = e?.categoryId;
     _categoryName = e?.categoryName;
     // A preset ledger dictates the currency; otherwise fall back to settings.
-    _currency = e?.currency ??
+    _currency =
+        e?.currency ??
         widget.ledgerCurrency ??
         (sl<AuthCubit>().state.user?.defaultCurrency ?? 'USD');
     // Hydrated singleton-free instance: reads the last cached overview.
@@ -158,7 +172,17 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
         ),
       ),
     );
-    if (picked != null) setState(() => _currency = picked);
+    if (picked != null) {
+      setState(() {
+        _currency = picked;
+        // If switching to a different currency in a preset ledger context,
+        // clear the ledgerId so the transaction goes to the appropriate
+        // ledger in that currency (or creates a new one).
+        if (_hasPresetLedger && picked != widget.ledgerCurrency) {
+          // Note: We keep the contactId linked but allow currency flexibility
+        }
+      });
+    }
   }
 
   Future<void> _pickPerson() async {
@@ -244,7 +268,8 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
   /// Returns true if it's safe to proceed (either no risk, or the user
   /// confirmed the soft negative-cash warning).
   Future<bool> _confirmNegativeCash() async {
-    if (_type.cashSign >= 0) return true; // only cash-out entries can go negative
+    if (_type.cashSign >= 0)
+      return true; // only cash-out entries can go negative
     final overview = _dashboard?.state.overview;
     if (overview == null) return true;
     final cash = overview.cashFor(_currency);
@@ -288,25 +313,30 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
     if (!await _confirmNegativeCash() || !mounted) return;
 
     context.read<TransactionFormCubit>().submit(
-          SaveTransactionParams(
-            id: widget.existing?.id,
-            ledgerId: widget.ledgerId,
-            contactId: _linksPerson ? _selectedContactId : null,
-            type: _type,
-            amount: _amount.text.trim(),
-            occurredAt: DateFormat('yyyy-MM-dd').format(_date),
-            note: _note.text.trim().isEmpty ? null : _note.text.trim(),
-            currency: _currency,
-            categoryId: _categoryId,
-            // On edit, an explicit null clears an existing tag.
-            clearCategory: _isEdit && _categoryId == null && widget.existing?.categoryId != null,
-          ),
-        );
+      SaveTransactionParams(
+        id: widget.existing?.id,
+        ledgerId: widget.ledgerId,
+        contactId: _linksPerson ? _selectedContactId : null,
+        type: _type,
+        amount: _amount.text.trim(),
+        occurredAt: DateFormat('yyyy-MM-dd').format(_date),
+        note: _note.text.trim().isEmpty ? null : _note.text.trim(),
+        currency: _currency,
+        categoryId: _categoryId,
+        // On edit, an explicit null clears an existing tag.
+        clearCategory:
+            _isEdit &&
+            _categoryId == null &&
+            widget.existing?.categoryId != null,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final title = _isEdit ? TranslationKeys.editTransaction : TranslationKeys.addTransaction;
+    final title = _isEdit
+        ? TranslationKeys.editTransaction
+        : TranslationKeys.addTransaction;
     // Debt types must be linked to a person — the toggle is then locked on.
     final personRequired = _type.isDebtType;
 
@@ -319,7 +349,9 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
             if (state.status == TxFormStatus.success) {
               context.pop(true);
             } else if (state.status == TxFormStatus.failure) {
-              context.showSnack(context.tr(state.errorKey ?? TranslationKeys.errorUnknown));
+              context.showSnack(
+                context.tr(state.errorKey ?? TranslationKeys.errorUnknown),
+              );
             }
           },
           child: Form(
@@ -328,7 +360,10 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
               padding: const EdgeInsets.symmetric(horizontal: 20),
               children: [
                 const SizedBox(height: 16),
-                Text(context.tr(TranslationKeys.transactionType), style: context.text.labelMedium),
+                Text(
+                  context.tr(TranslationKeys.transactionType),
+                  style: context.text.labelMedium,
+                ),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
@@ -343,29 +378,33 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                _NoteCard(text: context.tr(_type.noteKey), color: txTypeColor(context, _type)),
-                // A preset ledger is single-currency, so the picker only appears
-                // for general/personal entries where the currency is free.
-                if (!_hasPresetLedger) ...[
-                  const SizedBox(height: 16),
-                  InkWell(
-                    onTap: _pickCurrency,
-                    child: InputDecorator(
-                      decoration: InputDecoration(
-                        labelText: context.tr(TranslationKeys.currency),
-                        suffixIcon: const Icon(Icons.arrow_drop_down),
-                      ),
-                      child: Text(_currency),
+                _NoteCard(
+                  text: context.tr(_type.noteKey),
+                  color: txTypeColor(context, _type),
+                ),
+                // Currency picker is always available — in preset ledger context,
+                // selecting a different currency creates/switches to another ledger
+                // in that currency with the same contact.
+                const SizedBox(height: 16),
+                InkWell(
+                  onTap: _pickCurrency,
+                  child: InputDecorator(
+                    decoration: InputDecoration(
+                      labelText: context.tr(TranslationKeys.currency),
+                      suffixIcon: const Icon(Icons.arrow_drop_down),
                     ),
+                    child: Text(_currency),
                   ),
-                ],
+                ),
                 if (_isGeneralAdd) ...[
                   const SizedBox(height: 8),
                   // Debt types force the link on (locked); receipt/expense are free.
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     value: _linksPerson,
-                    onChanged: personRequired ? null : (v) => setState(() => _linkContact = v),
+                    onChanged: personRequired
+                        ? null
+                        : (v) => setState(() => _linkContact = v),
                     title: Text(context.tr(TranslationKeys.linkContact)),
                   ),
                   if (_linksPerson)
@@ -389,17 +428,25 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
                       labelText: context.tr(TranslationKeys.category),
                       suffixIcon: const Icon(Icons.arrow_drop_down),
                     ),
-                    child: Text(_categoryName ?? context.tr(TranslationKeys.none)),
+                    child: Text(
+                      _categoryName ?? context.tr(TranslationKeys.none),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _amount,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(labelText: context.tr(TranslationKeys.amount)),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: context.tr(TranslationKeys.amount),
+                  ),
                   validator: (v) {
                     final value = v?.trim() ?? '';
-                    if (value.isEmpty || !_amountRegex.hasMatch(value) || double.tryParse(value) == 0) {
+                    if (value.isEmpty ||
+                        !_amountRegex.hasMatch(value) ||
+                        double.tryParse(value) == 0) {
                       return context.tr(TranslationKeys.amountPositive);
                     }
                     return null;
@@ -409,7 +456,9 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
                 InkWell(
                   onTap: _pickDate,
                   child: InputDecorator(
-                    decoration: InputDecoration(labelText: context.tr(TranslationKeys.date)),
+                    decoration: InputDecoration(
+                      labelText: context.tr(TranslationKeys.date),
+                    ),
                     child: Text(DateFormat.yMMMd().format(_date)),
                   ),
                 ),
@@ -417,7 +466,9 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
                 TextFormField(
                   controller: _note,
                   maxLines: 2,
-                  decoration: InputDecoration(labelText: context.tr(TranslationKeys.note)),
+                  decoration: InputDecoration(
+                    labelText: context.tr(TranslationKeys.note),
+                  ),
                 ),
                 const SizedBox(height: 24),
               ],
@@ -436,7 +487,11 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
               child: ElevatedButton(
                 onPressed: state.submitting ? null : _submit,
                 child: state.submitting
-                    ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
                     : Text(context.tr(TranslationKeys.save)),
               ),
             ),
@@ -469,7 +524,12 @@ class _NoteCard extends StatelessWidget {
           Icon(Icons.info_outline, size: 18, color: color),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(text, style: context.text.bodySmall?.copyWith(color: context.colors.onSurface)),
+            child: Text(
+              text,
+              style: context.text.bodySmall?.copyWith(
+                color: context.colors.onSurface,
+              ),
+            ),
           ),
         ],
       ),

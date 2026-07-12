@@ -5,7 +5,9 @@ import '../../domain/entities/ledger.dart';
 import '../models/ledger_model.dart';
 
 abstract class LedgersRemoteDataSource {
-  Future<Ledger> fetchCurrent(int contactId);
+  /// The active ledger for [contactId] in [currency] (the backend creates one
+  /// per currency); omit [currency] for the contact's default/first ledger.
+  Future<Ledger> fetchCurrent(int contactId, {String? currency});
   Future<List<Ledger>> fetchArchived(int contactId);
   Future<Ledger> create(int contactId);
   Future<Ledger> archive(int ledgerId);
@@ -17,8 +19,11 @@ class LedgersRemoteDataSourceImpl implements LedgersRemoteDataSource {
   final ApiClient _client;
 
   @override
-  Future<Ledger> fetchCurrent(int contactId) async {
-    final res = await _client.get(Endpoints.currentLedger(contactId));
+  Future<Ledger> fetchCurrent(int contactId, {String? currency}) async {
+    final res = await _client.get(
+      Endpoints.currentLedger(contactId),
+      queryParameters: (currency != null && currency.isNotEmpty) ? {'currency': currency} : null,
+    );
     if (!res.success) throw ServerException(res.message ?? 'error_request_failed', serverMessage: res.message);
     return _parse(res.data);
   }

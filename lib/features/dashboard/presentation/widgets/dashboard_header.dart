@@ -36,7 +36,7 @@ class DashboardHeader extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 o == null
-                    ? const SizedBox(height: 290, child: Center(child: CircularProgressIndicator()))
+                    ? const SizedBox(height: 120, child: Center(child: CircularProgressIndicator()))
                     : OverviewPager(overview: o),
               ],
             ),

@@ -154,7 +154,7 @@ class _OverviewHeader extends StatelessWidget {
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 12),
           child: o == null
-              ? const SizedBox(height: 290, child: Center(child: CircularProgressIndicator()))
+              ? const SizedBox(height: 120, child: Center(child: CircularProgressIndicator()))
               : OverviewPager(overview: o),
         );
       },

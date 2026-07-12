@@ -6,7 +6,7 @@ import 'package:intl/intl.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
 import '/core/utils/money_formatter.dart';
-import '/features/dashboard/presentation/widgets/stat_circle.dart';
+import '/features/dashboard/presentation/widgets/segment_donut.dart';
 import '/features/summary/presentation/bloc/summary_cubit.dart';
 import '/features/summary/presentation/bloc/summary_state.dart';
 import '/features/transactions/domain/entities/transaction.dart';
@@ -22,7 +22,11 @@ import '../bloc/contact_detail/contact_detail_state.dart';
 /// Contact detail: header (net + lend-vs-borrow chart) and two tabs —
 /// Current ledger (a transaction table) and Archived ledgers.
 class ContactDetailPage extends StatelessWidget {
-  const ContactDetailPage({super.key, required this.contactId, this.contactName});
+  const ContactDetailPage({
+    super.key,
+    required this.contactId,
+    this.contactName,
+  });
 
   final int contactId;
   final String? contactName;
@@ -31,8 +35,12 @@ class ContactDetailPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
-        BlocProvider<ContactDetailCubit>(create: (_) => sl<ContactDetailCubit>()..load(contactId)),
-        BlocProvider<SummaryCubit>(create: (_) => sl<SummaryCubit>()..load(contactId)),
+        BlocProvider<ContactDetailCubit>(
+          create: (_) => sl<ContactDetailCubit>()..load(contactId),
+        ),
+        BlocProvider<SummaryCubit>(
+          create: (_) => sl<SummaryCubit>()..load(contactId),
+        ),
         BlocProvider<TransactionsCubit>(create: (_) => sl<TransactionsCubit>()),
       ],
       child: _ContactDetailView(contactId: contactId, name: contactName ?? ''),
@@ -50,13 +58,15 @@ class _ContactDetailView extends StatefulWidget {
   State<_ContactDetailView> createState() => _ContactDetailViewState();
 }
 
-class _ContactDetailViewState extends State<_ContactDetailView> with SingleTickerProviderStateMixin {
+class _ContactDetailViewState extends State<_ContactDetailView>
+    with SingleTickerProviderStateMixin {
   late final TabController _tab;
 
   @override
   void initState() {
     super.initState();
-    _tab = TabController(length: 2, vsync: this)..addListener(() => setState(() {}));
+    _tab = TabController(length: 2, vsync: this)
+      ..addListener(() => setState(() {}));
   }
 
   @override
@@ -94,7 +104,10 @@ class _ContactDetailViewState extends State<_ContactDetailView> with SingleTicke
   void _openArchivedLedger(Ledger l) {
     context.pushNamed(
       RoutesNames.ledgerView,
-      pathParameters: {'contactId': '${widget.contactId}', 'ledgerId': '${l.id}'},
+      pathParameters: {
+        'contactId': '${widget.contactId}',
+        'ledgerId': '${l.id}',
+      },
       extra: {'currency': l.currency, 'title': l.title},
     );
   }
@@ -134,8 +147,14 @@ class _ContactDetailViewState extends State<_ContactDetailView> with SingleTicke
       builder: (dctx) => AlertDialog(
         content: Text(dctx.tr(TranslationKeys.deleteTransactionConfirm)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dctx, false), child: Text(dctx.tr(TranslationKeys.cancel))),
-          TextButton(onPressed: () => Navigator.pop(dctx, true), child: Text(dctx.tr(TranslationKeys.delete))),
+          TextButton(
+            onPressed: () => Navigator.pop(dctx, false),
+            child: Text(dctx.tr(TranslationKeys.cancel)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dctx, true),
+            child: Text(dctx.tr(TranslationKeys.delete)),
+          ),
         ],
       ),
     );
@@ -174,12 +193,20 @@ class _ContactDetailViewState extends State<_ContactDetailView> with SingleTicke
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(widget.name.isEmpty ? context.tr(TranslationKeys.contactsTitle) : widget.name),
+          title: Text(
+            widget.name.isEmpty
+                ? context.tr(TranslationKeys.contactsTitle)
+                : widget.name,
+          ),
           actions: [
             if (detail.actionBusy)
               const Padding(
                 padding: EdgeInsets.all(16),
-                child: SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                child: SizedBox(
+                  height: 18,
+                  width: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
               )
             else
               PopupMenuButton<String>(
@@ -189,15 +216,24 @@ class _ContactDetailViewState extends State<_ContactDetailView> with SingleTicke
                   if (v == 'new') _startNew();
                 },
                 itemBuilder: (menuCtx) => [
-                  PopupMenuItem(value: 'archive', child: Text(menuCtx.tr(TranslationKeys.archiveLedger))),
-                  PopupMenuItem(value: 'new', child: Text(menuCtx.tr(TranslationKeys.startNewLedger))),
+                  PopupMenuItem(
+                    value: 'archive',
+                    child: Text(menuCtx.tr(TranslationKeys.archiveLedger)),
+                  ),
+                  PopupMenuItem(
+                    value: 'new',
+                    child: Text(menuCtx.tr(TranslationKeys.startNewLedger)),
+                  ),
                 ],
               ),
           ],
         ),
         floatingActionButton: (_tab.index == 0 && currentLedger != null)
             ? FloatingActionButton(
-                onPressed: () => _openAddTransaction(currentLedger.id, currentLedger.currency),
+                onPressed: () => _openAddTransaction(
+                  currentLedger.id,
+                  currentLedger.currency,
+                ),
                 child: const Icon(Icons.add),
               )
             : null,
@@ -207,10 +243,12 @@ class _ContactDetailViewState extends State<_ContactDetailView> with SingleTicke
   }
 
   Widget _body(ContactDetailState detail) {
-    if (detail.status == ContactDetailStatus.loading && detail.currentLedger == null) {
+    if (detail.status == ContactDetailStatus.loading &&
+        detail.currentLedger == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (detail.status == ContactDetailStatus.failure && detail.currentLedger == null) {
+    if (detail.status == ContactDetailStatus.failure &&
+        detail.currentLedger == null) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -242,7 +280,10 @@ class _ContactDetailViewState extends State<_ContactDetailView> with SingleTicke
             controller: _tab,
             children: [
               _CurrentTab(currency: currency, onRowTap: _onRowTap),
-              _ArchivedTab(ledgers: detail.archived, onOpen: _openArchivedLedger),
+              _ArchivedTab(
+                ledgers: detail.archived,
+                onOpen: _openArchivedLedger,
+              ),
             ],
           ),
         ),
@@ -268,7 +309,10 @@ class _Header extends StatelessWidget {
               children: [
                 Icon(Icons.check_circle_outline, color: context.colors.outline),
                 const SizedBox(width: 12),
-                Text(context.tr(TranslationKeys.settled), style: context.text.bodyMedium),
+                Text(
+                  context.tr(TranslationKeys.settled),
+                  style: context.text.bodyMedium,
+                ),
               ],
             ),
           );
@@ -276,39 +320,55 @@ class _Header extends StatelessWidget {
 
         final received = s.receivedMinor;
         final gave = s.gaveMinor;
+        final lent = s.lendMinor;
+        final borrowed = s.borrowMinor;
         final net = s.netMinor;
-        final total = received + gave;
-        double frac(int v) => total == 0 ? 0.0 : v.abs() / total;
-        String fmt(int m) => MoneyFormatter.formatWithCurrency(m, s.currency);
-        final netColor = net > 0
+        final owesYou = net > 0;
+        final balanceColor = net > 0
             ? context.semantic.success
             : net < 0
-                ? context.colors.error
-                : context.colors.onSurface;
+            ? context.colors.error
+            : context.colors.onSurface;
 
         return Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              StatCircle(
-                label: context.tr(TranslationKeys.received),
-                value: fmt(received),
-                color: context.semantic.success,
-                fraction: frac(received),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+          child: SegmentDonut(
+            currency: s.currency,
+            rows: [
+              // The headline: how much they owe you, or how much you owe them.
+              DonutRow(
+                label: context.tr(
+                  owesYou ? TranslationKeys.owesYou : TranslationKeys.youOwe,
+                ),
+                minor: net.abs(),
+                color: balanceColor,
+                inRing: false,
+                emphasize: true,
               ),
-              StatCircle(
-                label: context.tr(TranslationKeys.gave),
-                value: fmt(gave),
-                color: context.colors.error,
-                fraction: frac(gave),
-              ),
-              StatCircle(
-                label: context.tr(TranslationKeys.colBalance),
-                value: fmt(net),
-                color: netColor,
-                fraction: total == 0 ? 0.0 : net.abs() / total,
-              ),
+              if (lent > 0)
+                DonutRow(
+                  label: context.tr(TranslationKeys.lend),
+                  minor: lent,
+                  color: context.colors.error,
+                ),
+              if (borrowed > 0)
+                DonutRow(
+                  label: context.tr(TranslationKeys.borrow),
+                  minor: borrowed,
+                  color: context.semantic.success,
+                ),
+              if (gave > 0)
+                DonutRow(
+                  label: context.tr(TranslationKeys.expense),
+                  minor: gave,
+                  color: context.colors.tertiaryContainer,
+                ),
+              if (received > 0)
+                DonutRow(
+                  label: context.tr(TranslationKeys.receipt),
+                  minor: received,
+                  color: context.colors.surfaceTint,
+                ),
             ],
           ),
         );
@@ -330,10 +390,19 @@ class _CurrentTab extends StatelessWidget {
         if (state.isLoading && state.transactions.isEmpty) {
           return const Center(child: CircularProgressIndicator());
         }
-        if (state.status == TransactionsStatus.failure && state.transactions.isEmpty) {
-          return Center(child: Text(context.tr(state.errorKey ?? TranslationKeys.errorUnknown)));
+        if (state.status == TransactionsStatus.failure &&
+            state.transactions.isEmpty) {
+          return Center(
+            child: Text(
+              context.tr(state.errorKey ?? TranslationKeys.errorUnknown),
+            ),
+          );
         }
-        return LedgerTable(transactions: state.transactions, currency: currency, onRowTap: onRowTap);
+        return LedgerTable(
+          transactions: state.transactions,
+          currency: currency,
+          onRowTap: onRowTap,
+        );
       },
     );
   }
@@ -348,7 +417,12 @@ class _ArchivedTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (ledgers.isEmpty) {
-      return Center(child: Text(context.tr(TranslationKeys.noArchivedLedgers), textAlign: TextAlign.center));
+      return Center(
+        child: Text(
+          context.tr(TranslationKeys.noArchivedLedgers),
+          textAlign: TextAlign.center,
+        ),
+      );
     }
     return ListView.separated(
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -361,18 +435,24 @@ class _ArchivedTab extends StatelessWidget {
             '${context.tr(TranslationKeys.closedOn)} ${l.closedAt != null ? DateFormat.yMMMd().format(l.closedAt!) : '-'}';
         return ListTile(
           leading: const Icon(Icons.folder_outlined),
-          title: Text(l.title ?? '${context.tr(TranslationKeys.openedOn)} ${DateFormat.yMMMd().format(l.openedAt)}'),
+          title: Text(
+            l.title ??
+                '${context.tr(TranslationKeys.openedOn)} ${DateFormat.yMMMd().format(l.openedAt)}',
+          ),
           subtitle: Text(subtitle),
           trailing: net == null
               ? null
               : Text(
-                  MoneyFormatter.formatWithCurrency(net.balanceMinor, net.currency),
+                  MoneyFormatter.formatWithCurrency(
+                    net.balanceMinor,
+                    net.currency,
+                  ),
                   style: context.text.titleSmall?.copyWith(
                     color: net.balanceMinor > 0
                         ? context.semantic.success
                         : net.balanceMinor < 0
-                            ? context.colors.error
-                            : context.colors.onSurface,
+                        ? context.colors.error
+                        : context.colors.onSurface,
                   ),
                 ),
           onTap: () => onOpen(l),

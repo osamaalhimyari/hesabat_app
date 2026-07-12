@@ -12,6 +12,7 @@ class StatCircle extends StatelessWidget {
     required this.value,
     required this.color,
     this.fraction = 1.0,
+    this.size = 92,
   });
 
   final String label;
@@ -19,46 +20,55 @@ class StatCircle extends StatelessWidget {
   final Color color;
   final double fraction;
 
+  /// Ring diameter. Stroke, value font, and label width scale with it so the
+  /// same widget serves both the roomy account header and a compact dashboard.
+  final double size;
+
   @override
   Widget build(BuildContext context) {
+    final compact = size < 80;
+    final valueStyle = (compact ? context.text.labelMedium : context.text.titleSmall)
+        ?.copyWith(color: color, fontWeight: FontWeight.w700);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
-          width: 92,
-          height: 92,
+          width: size,
+          height: size,
           child: Stack(
             alignment: Alignment.center,
             children: [
               SizedBox(
-                width: 92,
-                height: 92,
+                width: size,
+                height: size,
                 child: CircularProgressIndicator(
                   value: fraction.clamp(0.0, 1.0),
-                  strokeWidth: 8,
+                  strokeWidth: compact ? 6 : 8,
                   strokeCap: StrokeCap.round,
                   color: color,
                   backgroundColor: color.withValues(alpha: 0.15),
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
+                padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 14),
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(
-                    value,
-                    textAlign: TextAlign.center,
-                    style: context.text.titleSmall?.copyWith(color: color, fontWeight: FontWeight.w700),
-                  ),
+                  child: Text(value, textAlign: TextAlign.center, style: valueStyle),
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: compact ? 4 : 8),
         SizedBox(
-          width: 100,
-          child: Text(label, textAlign: TextAlign.center, style: context.text.bodySmall),
+          width: size + 8,
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context.text.bodySmall,
+          ),
         ),
       ],
     );

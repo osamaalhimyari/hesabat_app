@@ -19,13 +19,18 @@ class ContactTile extends StatelessWidget {
 
     return ListTile(
       onTap: onTap,
-      contentPadding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 4),
+      contentPadding: const EdgeInsetsDirectional.symmetric(
+        horizontal: 16,
+        vertical: 4,
+      ),
       leading: CircleAvatar(
         radius: 22,
         backgroundColor: context.colors.primary.withValues(alpha: 0.14),
         child: Text(
           _initials(contact.name),
-          style: context.text.titleSmall?.copyWith(color: context.colors.primary),
+          style: context.text.titleSmall?.copyWith(
+            color: context.colors.primary,
+          ),
         ),
       ),
       title: Text(contact.name, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -37,8 +42,10 @@ class ContactTile extends StatelessWidget {
   static String _initials(String name) {
     final parts = name.trim().split(RegExp(r'\s+'));
     if (parts.isEmpty || parts.first.isEmpty) return '؟';
-    if (parts.length == 1) return parts.first.characters.take(2).toString().toUpperCase();
-    return (parts.first.characters.first + parts.last.characters.first).toUpperCase();
+    if (parts.length == 1)
+      return parts.first.characters.take(2).toString().toUpperCase();
+    return (parts.first.characters.first + parts.last.characters.first)
+        .toUpperCase();
   }
 }
 
@@ -59,7 +66,10 @@ class _BalanceChip extends StatelessWidget {
     final owedToUser = balance.balanceMinor > 0;
     final color = owedToUser ? context.semantic.success : context.colors.error;
     final label = owedToUser ? TranslationKeys.owesYou : TranslationKeys.youOwe;
-    final amount = MoneyFormatter.formatWithCurrency(balance.balanceMinor.abs(), balance.currency);
+    final amount = MoneyFormatter.formatWithCurrency(
+      balance.balanceMinor.abs(),
+      balance.currency,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -68,7 +78,10 @@ class _BalanceChip extends StatelessWidget {
       children: [
         Text(amount, style: context.text.titleSmall?.copyWith(color: color)),
         Text(
-          context.tr(label) + (contact.hasMultipleCurrencies ? ' • +${contact.outstanding.length - 1}' : ''),
+          context.tr(label) +
+              (contact.hasMultipleCurrencies
+                  ? ' • +${contact.outstanding.length - 1}'
+                  : ''),
           style: context.text.bodySmall?.copyWith(color: color),
         ),
       ],
