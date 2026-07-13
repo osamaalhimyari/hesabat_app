@@ -12,6 +12,9 @@ class CurrencySummary extends Equatable {
   final int repaymentMadeMinor;
   final int netMinor;
 
+  /// "My money with him" (custody/أمانة) for this currency.
+  final int heldMinor;
+
   /// 'owed_to_user' | 'owed_by_user' | 'settled'
   final String direction;
 
@@ -24,6 +27,7 @@ class CurrencySummary extends Equatable {
     this.repaymentReceivedMinor = 0,
     this.repaymentMadeMinor = 0,
     required this.netMinor,
+    this.heldMinor = 0,
     required this.direction,
   });
 
@@ -33,7 +37,8 @@ class CurrencySummary extends Equatable {
       receiptMinor == 0 &&
       expenseMinor == 0 &&
       repaymentReceivedMinor == 0 &&
-      repaymentMadeMinor == 0;
+      repaymentMadeMinor == 0 &&
+      heldMinor == 0;
 
   /// Total money actually received by the user (gifts/revenue only).
   /// Excludes borrows and repayments — those are pure debt mechanics.
@@ -53,6 +58,7 @@ class CurrencySummary extends Equatable {
     repaymentReceivedMinor,
     repaymentMadeMinor,
     netMinor,
+    heldMinor,
     direction,
   ];
 }

@@ -12,4 +12,8 @@ Color txTypeColor(BuildContext context, TxType type) => switch (type) {
       TxType.expense => context.semantic.warning,
       TxType.repaymentReceived => context.semantic.success,
       TxType.repaymentMade => context.semantic.warning,
+      // Custody family — visually distinct from both debt and plain cash.
+      TxType.holdDeposit => context.colors.tertiary,
+      TxType.holdWithdraw => context.semantic.info,
+      TxType.holdSpend => context.semantic.warning,
     };

@@ -1,20 +1,25 @@
 import '/core/localization/translation_keys.dart';
 
-/// The six money-movement types of the accounting spec.
+/// The nine money-movement types of the accounting spec.
 ///
-/// Two independent ledgers derive from these:
-///  * **Cash** — see [cashSign]: receipt/borrow/repayment_received add cash;
-///    expense/lend/repayment_made remove cash.
+/// Three independent ledgers derive from these:
+///  * **Cash** — see [cashSign]: receipt/borrow/repayment_received/hold_withdraw
+///    add cash; expense/lend/repayment_made/hold_deposit remove cash;
+///    hold_spend never touches the wallet.
 ///  * **Debt** (per person) — see [debtSign]: lend/repayment_made mean they owe
-///    the user more (+1); borrow/repayment_received mean the user owes more (−1);
-///    receipt/expense never touch debt (0).
+///    the user more (+1); borrow/repayment_received mean the user owes more (−1).
+///  * **Held** (per person) — see [holdSign]: the user's own money kept with the
+///    contact (custody/أمانة): hold_deposit +1, hold_withdraw/hold_spend −1.
 enum TxType {
   lend,
   borrow,
   receipt,
   expense,
   repaymentReceived,
-  repaymentMade;
+  repaymentMade,
+  holdDeposit,
+  holdWithdraw,
+  holdSpend;
 
   static TxType fromString(String? s) {
     switch (s) {
@@ -28,6 +33,12 @@ enum TxType {
         return TxType.repaymentReceived;
       case 'repayment_made':
         return TxType.repaymentMade;
+      case 'hold_deposit':
+        return TxType.holdDeposit;
+      case 'hold_withdraw':
+        return TxType.holdWithdraw;
+      case 'hold_spend':
+        return TxType.holdSpend;
       case 'receipt':
       default:
         // Unknown strings fall back to receipt — harmless (no debt effect).
@@ -39,11 +50,14 @@ enum TxType {
   String get apiValue => switch (this) {
     TxType.repaymentReceived => 'repayment_received',
     TxType.repaymentMade => 'repayment_made',
+    TxType.holdDeposit => 'hold_deposit',
+    TxType.holdWithdraw => 'hold_withdraw',
+    TxType.holdSpend => 'hold_spend',
     _ => name,
   };
 
   /// Contribution to the per-person debt ledger.
-  /// Positive ⇒ they owe the user more. Receipt/expense never move debt.
+  /// Positive ⇒ they owe the user more. Cash/hold types never move debt.
   int get debtSign => switch (this) {
     TxType.lend => 1,
     TxType.repaymentMade => 1,
@@ -51,6 +65,9 @@ enum TxType {
     TxType.repaymentReceived => -1,
     TxType.receipt => 0,
     TxType.expense => 0,
+    TxType.holdDeposit => 0,
+    TxType.holdWithdraw => 0,
+    TxType.holdSpend => 0,
   };
 
   /// Contribution to the user's cash wallet.
@@ -58,13 +75,37 @@ enum TxType {
     TxType.receipt => 1,
     TxType.borrow => 1,
     TxType.repaymentReceived => 1,
+    TxType.holdWithdraw => 1,
     TxType.expense => -1,
     TxType.lend => -1,
     TxType.repaymentMade => -1,
+    TxType.holdDeposit => -1,
+    // Held money consumed on the user's behalf — the wallet never sees it.
+    TxType.holdSpend => 0,
+  };
+
+  /// Contribution to "my money with him" (custody/أمانة).
+  int get holdSign => switch (this) {
+    TxType.holdDeposit => 1,
+    TxType.holdWithdraw => -1,
+    TxType.holdSpend => -1,
+    TxType.lend => 0,
+    TxType.borrow => 0,
+    TxType.receipt => 0,
+    TxType.expense => 0,
+    TxType.repaymentReceived => 0,
+    TxType.repaymentMade => 0,
   };
 
   /// The four types that require a person and move the debt ledger.
   bool get isDebtType => debtSign != 0;
+
+  /// The three custody types (money the user keeps with a contact).
+  bool get isHoldType => holdSign != 0;
+
+  /// Display sign for rows/footers: the cash flow when the wallet moves, else
+  /// the held flow (so hold_spend renders as an outflow, not nothing).
+  int get flowSign => cashSign != 0 ? cashSign : holdSign;
 
   /// True when this entry adds to the user's cash wallet (money to me).
   bool get isCashInflow => cashSign > 0;
@@ -76,9 +117,12 @@ enum TxType {
     TxType.expense => TranslationKeys.expense,
     TxType.repaymentReceived => TranslationKeys.repaymentReceived,
     TxType.repaymentMade => TranslationKeys.repaymentMade,
+    TxType.holdDeposit => TranslationKeys.holdDeposit,
+    TxType.holdWithdraw => TranslationKeys.holdWithdraw,
+    TxType.holdSpend => TranslationKeys.holdSpend,
   };
 
-  /// Short explanatory note shown under the type chips in the form.
+  /// Short explanatory note shown under the type controls in the form.
   String get noteKey => switch (this) {
     TxType.lend => TranslationKeys.noteLend,
     TxType.borrow => TranslationKeys.noteBorrow,
@@ -86,5 +130,8 @@ enum TxType {
     TxType.expense => TranslationKeys.noteExpense,
     TxType.repaymentReceived => TranslationKeys.noteRepaymentReceived,
     TxType.repaymentMade => TranslationKeys.noteRepaymentMade,
+    TxType.holdDeposit => TranslationKeys.noteHoldDeposit,
+    TxType.holdWithdraw => TranslationKeys.noteHoldWithdraw,
+    TxType.holdSpend => TranslationKeys.noteHoldSpend,
   };
 }

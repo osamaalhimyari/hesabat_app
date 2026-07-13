@@ -33,7 +33,7 @@ Future<void> injectTransactionsFactories(GetIt sl) async {
     () => TransactionsCubit(sl<GetTransactionsUseCase>(), sl<DeleteTransactionUseCase>()),
   );
   sl.registerFactory<TransactionsFeedCubit>(
-    () => TransactionsFeedCubit(sl<GetFeedUseCase>()),
+    () => TransactionsFeedCubit(sl<GetFeedUseCase>(), sl<DeleteTransactionUseCase>()),
   );
   sl.registerFactory<TransactionFormCubit>(
     () => TransactionFormCubit(sl<SaveTransactionUseCase>()),

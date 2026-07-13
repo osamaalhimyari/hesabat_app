@@ -45,6 +45,30 @@ class TranslationKeys {
   static const repaymentReceived = 'repayment_received';
   static const repaymentMade = 'repayment_made';
 
+  // Simplified money-direction controls (Give/Take + a debt toggle)
+  static const give = 'give';
+  static const take = 'take';
+  static const countAsDebt = 'count_as_debt';
+  static const countAsDebtNote = 'count_as_debt_note';
+
+  // Custody / money held with a contact (أمانة)
+  static const holdDeposit = 'hold_deposit';
+  static const holdWithdraw = 'hold_withdraw';
+  static const holdSpend = 'hold_spend';
+  static const noteHoldDeposit = 'note_hold_deposit';
+  static const noteHoldWithdraw = 'note_hold_withdraw';
+  static const noteHoldSpend = 'note_hold_spend';
+  static const kindWallet = 'kind_wallet';
+  static const kindDebt = 'kind_debt';
+  static const kindHeld = 'kind_held';
+  static const keepWithHim = 'keep_with_him';
+  static const takeBack = 'take_back';
+  static const paidOutForMe = 'paid_out_for_me';
+  static const heldWithHim = 'held_with_him';
+  static const withOthers = 'with_others';
+  static const insufficientHeld = 'insufficient_held';
+  static const heldOutstanding = 'held_outstanding';
+
   // Per-type explanatory note cards (shown under the type picker)
   static const noteLend = 'note_lend';
   static const noteBorrow = 'note_borrow';

@@ -5,10 +5,19 @@ import '/core/errors/failures.dart';
 import '../entities/ledger.dart';
 import '../repositories/ledgers_repository.dart';
 
-class GetCurrentLedgerUseCase extends UseCase<Ledger, int> {
+class GetCurrentLedgerParams {
+  const GetCurrentLedgerParams(this.contactId, {this.currency});
+  final int contactId;
+
+  /// Which currency's active ledger to load; null → the contact's default one.
+  final String? currency;
+}
+
+class GetCurrentLedgerUseCase extends UseCase<Ledger, GetCurrentLedgerParams> {
   GetCurrentLedgerUseCase(this._repository);
   final LedgersRepository _repository;
 
   @override
-  Future<Either<Failure, Ledger>> call(int contactId) => _repository.getCurrent(contactId);
+  Future<Either<Failure, Ledger>> call(GetCurrentLedgerParams params) =>
+      _repository.getCurrent(params.contactId, currency: params.currency);
 }

@@ -12,6 +12,7 @@ class OverviewModel {
       cash: _list(o['cash']),
       toPay: _list(o['toPay']),
       toReceive: _list(o['toReceive']),
+      held: _list(o['held']),
       netWorth: _list(o['netWorth']),
     );
   }

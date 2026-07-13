@@ -26,9 +26,11 @@ class Overview extends Equatable {
   final List<CurrencyAmount> toPay;
   final List<CurrencyAmount> toReceive;
 
-  /// Net worth per currency = cash + owed-to-me − I-owe. Only receipt/expense
-  /// move it (the debt steps are net-zero). Sent by the backend, but also
-  /// derivable from the other three, so [netWorthFor] falls back to a compute.
+  /// The user's own money kept with contacts (custody/أمانة), per currency.
+  final List<CurrencyAmount> held;
+
+  /// Net worth per currency = cash + owed-to-me − I-owe + held. Sent by the
+  /// backend, but also derivable, so [netWorthFor] falls back to a compute.
   final List<CurrencyAmount> netWorth;
 
   const Overview({
@@ -36,6 +38,7 @@ class Overview extends Equatable {
     this.cash = const [],
     this.toPay = const [],
     this.toReceive = const [],
+    this.held = const [],
     this.netWorth = const [],
   });
 
@@ -49,6 +52,7 @@ class Overview extends Equatable {
   int cashFor(String currency) => _pick(cash, currency);
   int toPayFor(String currency) => _pick(toPay, currency);
   int toReceiveFor(String currency) => _pick(toReceive, currency);
+  int heldFor(String currency) => _pick(held, currency);
 
   /// Net worth for [currency]. Uses the server figure when present; otherwise
   /// derives it so stale caches (pre-netWorth) still render sensibly.
@@ -56,13 +60,13 @@ class Overview extends Equatable {
     for (final a in netWorth) {
       if (a.currency.toUpperCase() == currency.toUpperCase()) return a.minor;
     }
-    return cashFor(currency) + toReceiveFor(currency) - toPayFor(currency);
+    return cashFor(currency) + toReceiveFor(currency) - toPayFor(currency) + heldFor(currency);
   }
 
   /// Every currency with any figure, default currency first, then alphabetical.
   List<String> get currencies {
     final set = <String>{};
-    for (final a in [...cash, ...toPay, ...toReceive, ...netWorth]) {
+    for (final a in [...cash, ...toPay, ...toReceive, ...held, ...netWorth]) {
       set.add(a.currency.toUpperCase());
     }
     final def = defaultCurrency.toUpperCase();
@@ -75,6 +79,7 @@ class Overview extends Equatable {
         'cash': cash.map((e) => e.toJson()).toList(),
         'toPay': toPay.map((e) => e.toJson()).toList(),
         'toReceive': toReceive.map((e) => e.toJson()).toList(),
+        'held': held.map((e) => e.toJson()).toList(),
         'netWorth': netWorth.map((e) => e.toJson()).toList(),
       };
 
@@ -87,10 +92,12 @@ class Overview extends Equatable {
       cash: list(j['cash']),
       toPay: list(j['toPay']),
       toReceive: list(j['toReceive']),
+      // Missing in caches written before the custody feature — defaults empty.
+      held: list(j['held']),
       netWorth: list(j['netWorth']),
     );
   }
 
   @override
-  List<Object?> get props => [defaultCurrency, cash, toPay, toReceive, netWorth];
+  List<Object?> get props => [defaultCurrency, cash, toPay, toReceive, held, netWorth];
 }

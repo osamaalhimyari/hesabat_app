@@ -17,6 +17,8 @@ class CurrencySummaryModel {
       repaymentReceivedMinor: _minor(totals['repaymentReceived'] ?? totals['repayment_received']),
       repaymentMadeMinor: _minor(totals['repaymentMade'] ?? totals['repayment_made']),
       netMinor: _minor(net),
+      // `held` is absent from responses older than the custody feature → 0.
+      heldMinor: _minor(json['held']),
       direction: net['direction']?.toString() ?? 'settled',
     );
   }

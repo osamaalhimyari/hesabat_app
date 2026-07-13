@@ -12,8 +12,8 @@ class LedgersRepositoryImpl implements LedgersRepository {
   final LedgersRemoteDataSource _remote;
 
   @override
-  Future<Either<Failure, Ledger>> getCurrent(int contactId) =>
-      _guard(() => _remote.fetchCurrent(contactId));
+  Future<Either<Failure, Ledger>> getCurrent(int contactId, {String? currency}) =>
+      _guard(() => _remote.fetchCurrent(contactId, currency: currency));
 
   @override
   Future<Either<Failure, List<Ledger>>> getArchived(int contactId) =>
@@ -43,6 +43,10 @@ class LedgersRepositoryImpl implements LedgersRepository {
   Failure _map(ServerException e) {
     if (e.statusCode == 401) return const UnauthorizedFailure(TranslationKeys.unauthorized);
     if (e.statusCode == 404) return const NotFoundFailure(TranslationKeys.errorNotFound);
+    // Archive is blocked while the contact still holds money for the user.
+    if (e.serverMessage == 'held_outstanding') {
+      return const ValidationFailure(TranslationKeys.heldOutstanding);
+    }
     return ServerFailure(e.message);
   }
 }

@@ -25,6 +25,13 @@ import '../widgets/tx_type_visuals.dart';
 /// Marker returned by the category picker to clear the current tag.
 const _kNoneCategory = Category(id: -1, name: '');
 
+/// What an entry IS: a plain wallet move, a debt with a person, or the user's
+/// own money kept with a person (custody/أمانة).
+enum _EntryKind { wallet, debt, held }
+
+/// The three custody actions (direction control for [_EntryKind.held]).
+enum _HoldAction { keep, takeBack, paidOut }
+
 /// Add/edit a transaction. Contexts:
 ///   - [ledgerId] set  → an entry on a contact's ledger (contact-detail flow);
 ///                       the person is fixed, all six types are available.
@@ -79,13 +86,20 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _amount;
   late final TextEditingController _note;
-  late TxType _type;
+  /// What this entry is: a plain wallet move, a debt with a person, or money
+  /// the user keeps WITH a person (custody/أمانة). Combined with the direction
+  /// controls this derives the backend [_type].
+  late _EntryKind _kind;
+
+  /// Money direction for wallet/debt kinds: true = Give (money leaves my
+  /// wallet), false = Take (money comes in).
+  late bool _isGive;
+
+  /// Action for the held kind: keep with him / take back / he paid out for me.
+  late _HoldAction _holdAction;
   late DateTime _date;
   late String _currency;
 
-  /// Optional informational contact link for receipt/expense in the general
-  /// flow. Debt types force a person link regardless of this flag.
-  bool _linkContact = false;
   int? _selectedContactId;
   String? _selectedContactName;
 
@@ -105,14 +119,43 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
   /// where the person-link controls appear.
   bool get _isGeneralAdd => !_hasPresetLedger && !_isEdit;
 
-  /// Whether the general flow should send a contact link with this entry.
-  bool get _linksPerson => _isGeneralAdd && (_type.isDebtType || _linkContact);
+  /// The backend type derived from the kind + direction controls:
+  ///   wallet: Give → expense · Take → receipt
+  ///   debt:   Give → lend    · Take → borrow
+  ///   held:   keep → hold_deposit · take back → hold_withdraw ·
+  ///           he paid out → hold_spend
+  TxType get _type => switch (_kind) {
+        _EntryKind.wallet => _isGive ? TxType.expense : TxType.receipt,
+        _EntryKind.debt => _isGive ? TxType.lend : TxType.borrow,
+        _EntryKind.held => switch (_holdAction) {
+            _HoldAction.keep => TxType.holdDeposit,
+            _HoldAction.takeBack => TxType.holdWithdraw,
+            _HoldAction.paidOut => TxType.holdSpend,
+          },
+      };
+
+  /// Whether the general flow should send a contact link with this entry —
+  /// debts and held money are always with a person.
+  bool get _linksPerson => _isGeneralAdd && _kind != _EntryKind.wallet;
 
   @override
   void initState() {
     super.initState();
     final e = widget.existing;
-    _type = e?.type ?? (_hasPresetLedger ? TxType.lend : TxType.receipt);
+    // Seed kind + direction from the existing entry (or a sensible default:
+    // an account starts as a loan, a general entry as a receipt).
+    final base = e?.type ?? (_hasPresetLedger ? TxType.lend : TxType.receipt);
+    _kind = base.isHoldType
+        ? _EntryKind.held
+        : base.isDebtType
+            ? _EntryKind.debt
+            : _EntryKind.wallet;
+    _isGive = base.cashSign < 0; // cash leaving my wallet ⇒ Give
+    _holdAction = switch (base) {
+      TxType.holdWithdraw => _HoldAction.takeBack,
+      TxType.holdSpend => _HoldAction.paidOut,
+      _ => _HoldAction.keep,
+    };
     _date = e?.occurredAt ?? DateTime.now();
     _amount = TextEditingController(text: e?.amountDisplay ?? '');
     _note = TextEditingController(text: e?.note ?? '');
@@ -133,14 +176,6 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
     _note.dispose();
     _dashboard?.close();
     super.dispose();
-  }
-
-  void _onTypeSelected(TxType t) {
-    setState(() {
-      _type = t;
-      // Debt types are inherently between two people — force the person link on.
-      if (_isGeneralAdd && t.isDebtType) _linkContact = true;
-    });
   }
 
   Future<void> _pickDate() async {
@@ -172,17 +207,7 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
         ),
       ),
     );
-    if (picked != null) {
-      setState(() {
-        _currency = picked;
-        // If switching to a different currency in a preset ledger context,
-        // clear the ledgerId so the transaction goes to the appropriate
-        // ledger in that currency (or creates a new one).
-        if (_hasPresetLedger && picked != widget.ledgerCurrency) {
-          // Note: We keep the contactId linked but allow currency flexibility
-        }
-      });
-    }
+    if (picked != null) setState(() => _currency = picked);
   }
 
   Future<void> _pickPerson() async {
@@ -268,8 +293,9 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
   /// Returns true if it's safe to proceed (either no risk, or the user
   /// confirmed the soft negative-cash warning).
   Future<bool> _confirmNegativeCash() async {
-    if (_type.cashSign >= 0)
+    if (_type.cashSign >= 0) {
       return true; // only cash-out entries can go negative
+    }
     final overview = _dashboard?.state.overview;
     if (overview == null) return true;
     final cash = overview.cashFor(_currency);
@@ -298,16 +324,10 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
     FocusScope.of(context).unfocus();
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    if (_isGeneralAdd) {
-      // Debt types require a person; receipt/expense only when the user links one.
-      if (_type.isDebtType && _selectedContactId == null) {
-        context.showSnack(context.tr(TranslationKeys.contactRequired));
-        return;
-      }
-      if (_linkContact && _selectedContactId == null) {
-        context.showSnack(context.tr(TranslationKeys.selectPerson));
-        return;
-      }
+    // A general debt or held entry must name a person.
+    if (_linksPerson && _selectedContactId == null) {
+      context.showSnack(context.tr(TranslationKeys.contactRequired));
+      return;
     }
 
     if (!await _confirmNegativeCash() || !mounted) return;
@@ -337,8 +357,6 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
     final title = _isEdit
         ? TranslationKeys.editTransaction
         : TranslationKeys.addTransaction;
-    // Debt types must be linked to a person — the toggle is then locked on.
-    final personRequired = _type.isDebtType;
 
     return Scaffold(
       appBar: AppBar(title: Text(context.tr(title))),
@@ -360,64 +378,113 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
               padding: const EdgeInsets.symmetric(horizontal: 20),
               children: [
                 const SizedBox(height: 16),
-                Text(
-                  context.tr(TranslationKeys.transactionType),
-                  style: context.text.labelMedium,
-                ),
-                const SizedBox(height: 8),
+                // What is this entry? A wallet move, a debt, or money kept with
+                // a person. Debt/Kept need a person, so they're disabled when
+                // editing a personal entry (same predicate as the old toggle).
                 Wrap(
                   spacing: 8,
-                  runSpacing: 8,
                   children: [
-                    for (final t in TxType.values)
-                      ChoiceChip(
-                        label: Text(context.tr(t.labelKey)),
-                        selected: _type == t,
-                        onSelected: (_) => _onTypeSelected(t),
-                      ),
+                    ChoiceChip(
+                      label: Text(context.tr(TranslationKeys.kindWallet)),
+                      selected: _kind == _EntryKind.wallet,
+                      onSelected: (_) => setState(() => _kind = _EntryKind.wallet),
+                    ),
+                    ChoiceChip(
+                      label: Text(context.tr(TranslationKeys.kindDebt)),
+                      selected: _kind == _EntryKind.debt,
+                      onSelected: (_hasPresetLedger || _isGeneralAdd)
+                          ? (_) => setState(() => _kind = _EntryKind.debt)
+                          : null,
+                    ),
+                    ChoiceChip(
+                      label: Text(context.tr(TranslationKeys.kindHeld)),
+                      selected: _kind == _EntryKind.held,
+                      onSelected: (_hasPresetLedger || _isGeneralAdd)
+                          ? (_) => setState(() => _kind = _EntryKind.held)
+                          : null,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 12),
+                // Direction — Give/Take for wallet & debt; the three custody
+                // actions for money kept with him.
+                if (_kind == _EntryKind.held)
+                  SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<_HoldAction>(
+                      segments: [
+                        ButtonSegment(
+                          value: _HoldAction.keep,
+                          label: Text(context.tr(TranslationKeys.keepWithHim)),
+                        ),
+                        ButtonSegment(
+                          value: _HoldAction.takeBack,
+                          label: Text(context.tr(TranslationKeys.takeBack)),
+                        ),
+                        ButtonSegment(
+                          value: _HoldAction.paidOut,
+                          label: Text(context.tr(TranslationKeys.paidOutForMe)),
+                        ),
+                      ],
+                      selected: {_holdAction},
+                      onSelectionChanged: (s) => setState(() => _holdAction = s.first),
+                    ),
+                  )
+                else
+                  SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<bool>(
+                      segments: [
+                        ButtonSegment(
+                          value: true,
+                          icon: const Icon(Icons.north_east),
+                          label: Text(context.tr(TranslationKeys.give)),
+                        ),
+                        ButtonSegment(
+                          value: false,
+                          icon: const Icon(Icons.south_west),
+                          label: Text(context.tr(TranslationKeys.take)),
+                        ),
+                      ],
+                      selected: {_isGive},
+                      onSelectionChanged: (s) => setState(() => _isGive = s.first),
+                    ),
+                  ),
+                const SizedBox(height: 12),
+                // Info card explaining exactly what this entry does.
                 _NoteCard(
                   text: context.tr(_type.noteKey),
                   color: txTypeColor(context, _type),
                 ),
-                // Currency picker is always available — in preset ledger context,
-                // selecting a different currency creates/switches to another ledger
-                // in that currency with the same contact.
+                // In an account (preset ledger) the currency is fixed to that
+                // ledger — switch currencies from the account's currency chips,
+                // not here — so it is shown read-only. Elsewhere it's a picker.
                 const SizedBox(height: 16),
                 InkWell(
-                  onTap: _pickCurrency,
+                  onTap: _hasPresetLedger ? null : _pickCurrency,
                   child: InputDecorator(
                     decoration: InputDecoration(
                       labelText: context.tr(TranslationKeys.currency),
-                      suffixIcon: const Icon(Icons.arrow_drop_down),
+                      suffixIcon: _hasPresetLedger
+                          ? const Icon(Icons.lock_outline, size: 18)
+                          : const Icon(Icons.arrow_drop_down),
                     ),
                     child: Text(_currency),
                   ),
                 ),
-                if (_isGeneralAdd) ...[
+                // A general debt is always with a person — pick who.
+                if (_linksPerson) ...[
                   const SizedBox(height: 8),
-                  // Debt types force the link on (locked); receipt/expense are free.
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: _linksPerson,
-                    onChanged: personRequired
-                        ? null
-                        : (v) => setState(() => _linkContact = v),
-                    title: Text(context.tr(TranslationKeys.linkContact)),
-                  ),
-                  if (_linksPerson)
-                    InkWell(
-                      onTap: _pickPerson,
-                      child: InputDecorator(
-                        decoration: InputDecoration(
-                          labelText: context.tr(TranslationKeys.selectPerson),
-                          suffixIcon: const Icon(Icons.person_outline),
-                        ),
-                        child: Text(_selectedContactName ?? '—'),
+                  InkWell(
+                    onTap: _pickPerson,
+                    child: InputDecorator(
+                      decoration: InputDecoration(
+                        labelText: context.tr(TranslationKeys.selectPerson),
+                        suffixIcon: const Icon(Icons.person_outline),
                       ),
+                      child: Text(_selectedContactName ?? '—'),
                     ),
+                  ),
                 ],
                 const SizedBox(height: 12),
                 // Optional category tag (available in every context).

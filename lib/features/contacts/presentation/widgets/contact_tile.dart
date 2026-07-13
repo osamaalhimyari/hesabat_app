@@ -42,8 +42,9 @@ class ContactTile extends StatelessWidget {
   static String _initials(String name) {
     final parts = name.trim().split(RegExp(r'\s+'));
     if (parts.isEmpty || parts.first.isEmpty) return '؟';
-    if (parts.length == 1)
+    if (parts.length == 1) {
       return parts.first.characters.take(2).toString().toUpperCase();
+    }
     return (parts.first.characters.first + parts.last.characters.first)
         .toUpperCase();
   }
@@ -57,10 +58,27 @@ class _BalanceChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // "My money with him" (custody/أمانة) — shown whenever nonzero, even when
+    // the debt itself is settled.
+    final held = contact.primaryHeld;
+    final heldLine = (held == null || held.balanceMinor == 0)
+        ? null
+        : Text(
+            '${MoneyFormatter.formatWithCurrency(held.balanceMinor, held.currency)}'
+            ' · ${context.tr(TranslationKeys.holdDeposit)}'
+            '${contact.held.length > 1 ? ' • +${contact.held.length - 1}' : ''}',
+            style: context.text.bodySmall?.copyWith(color: context.colors.tertiary),
+          );
+
     if (balance == null || balance.balanceMinor == 0) {
-      return Text(
-        context.tr(TranslationKeys.settled),
-        style: context.text.bodySmall,
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(context.tr(TranslationKeys.settled), style: context.text.bodySmall),
+          ?heldLine,
+        ],
       );
     }
     final owedToUser = balance.balanceMinor > 0;
@@ -84,6 +102,7 @@ class _BalanceChip extends StatelessWidget {
                   : ''),
           style: context.text.bodySmall?.copyWith(color: color),
         ),
+        ?heldLine,
       ],
     );
   }

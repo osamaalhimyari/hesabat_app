@@ -13,11 +13,12 @@ class ContactModel {
       phone: _nullableString(json['phone']),
       photoUrl: _nullableString(json['photoUrl']),
       source: json['source']?.toString() ?? 'manual',
-      outstanding: _outstanding(json['outstanding']),
+      outstanding: _balances(json['outstanding']),
+      held: _balances(json['held']),
     );
   }
 
-  static List<CurrencyBalance> _outstanding(dynamic value) {
+  static List<CurrencyBalance> _balances(dynamic value) {
     if (value is! List) return const [];
     return value.whereType<Map>().map((m) {
       final map = Map<String, dynamic>.from(m);

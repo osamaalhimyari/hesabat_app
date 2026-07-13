@@ -21,11 +21,16 @@ class ContactDetailCubit extends Cubit<ContactDetailState> {
 
   int? _contactId;
 
-  Future<void> load(int contactId) async {
+  Future<void> load(int contactId, {String? currency}) async {
     _contactId = contactId;
-    emit(state.copyWith(status: ContactDetailStatus.loading, clearError: true));
+    final wantCurrency = currency ?? state.selectedCurrency;
+    emit(state.copyWith(
+      status: ContactDetailStatus.loading,
+      selectedCurrency: wantCurrency,
+      clearError: true,
+    ));
 
-    final currentRes = await _getCurrent(contactId);
+    final currentRes = await _getCurrent(GetCurrentLedgerParams(contactId, currency: wantCurrency));
     final archivedRes = await _getArchived(contactId);
 
     Ledger? current;
@@ -44,9 +49,18 @@ class ContactDetailCubit extends Cubit<ContactDetailState> {
     emit(state.copyWith(
       status: ContactDetailStatus.ready,
       currentLedger: current,
+      // Track the currency actually returned (may differ when none was requested).
+      selectedCurrency: current!.currency,
       archived: archived,
       clearError: true,
     ));
+  }
+
+  /// Switch the account to a different currency's active ledger (created on the
+  /// backend if the contact has no entries in it yet).
+  Future<void> selectCurrency(String currency) async {
+    if (_contactId == null || currency == state.selectedCurrency) return;
+    await load(_contactId!, currency: currency);
   }
 
   Future<void> refresh() async {

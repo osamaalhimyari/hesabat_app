@@ -37,6 +37,31 @@ const Map<String, String> enUs = {
   'repayment_received': 'Repayment received',
   'repayment_made': 'Repayment made',
 
+  'give': 'Give',
+  'take': 'Take',
+  'count_as_debt': 'Count as a debt',
+  'count_as_debt_note':
+      'On: a loan between you and a person (they owe you, or you owe them). Off: it only changes your own wallet.',
+
+  'hold_deposit': 'Kept with him',
+  'hold_withdraw': 'Took back',
+  'hold_spend': 'He paid out for me',
+  'note_hold_deposit':
+      "You leave your money with him for safekeeping. It's still YOURS — not a loan, he doesn't owe you.",
+  'note_hold_withdraw': 'You take your money back from him into your wallet.',
+  'note_hold_spend':
+      'On your order, he pays from your money he holds. Your held money decreases; your wallet is untouched.',
+  'kind_wallet': 'My wallet',
+  'kind_debt': 'Debt',
+  'kind_held': 'Kept with him',
+  'keep_with_him': 'Keep with him',
+  'take_back': 'Take back',
+  'paid_out_for_me': 'He paid for me',
+  'held_with_him': 'My money with him',
+  'with_others': 'With others',
+  'insufficient_held': "More than what he's holding for you.",
+  'held_outstanding': 'He still holds money for you — take it back before closing this ledger.',
+
   'note_lend': 'You give money to them — they will owe you.',
   'note_borrow': 'You take money from them — you will owe them.',
   'note_receipt': "You receive money. It's added to your money, and you don't owe anyone.",

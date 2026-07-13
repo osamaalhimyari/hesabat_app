@@ -94,4 +94,68 @@ void main() {
     );
     expect(Contact.fromJson(c.toJson()), c);
   });
+
+  test('Transaction round-trips a custody (held) entry', () {
+    final tx = Transaction(
+      id: 21,
+      ledgerId: 6,
+      contactId: 9,
+      contactName: 'Omar',
+      type: TxType.holdSpend,
+      amountMinor: 2000,
+      amountDisplay: '20.00',
+      currency: 'USD',
+      occurredAt: DateTime(2026, 7, 13),
+    );
+    final back = Transaction.fromJson(tx.toJson());
+    expect(back, tx);
+    // hold_spend: no debt, no cash — but it flows OUT of the held money.
+    expect(back.type.isHoldType, isTrue);
+    expect(back.type.debtSign, 0);
+    expect(back.type.cashSign, 0);
+    expect(back.type.flowSign, -1);
+  });
+
+  test('Overview round-trips held figures and counts them in net worth', () {
+    const o = Overview(
+      defaultCurrency: 'USD',
+      cash: [CurrencyAmount(currency: 'USD', minor: 40000)],
+      held: [CurrencyAmount(currency: 'USD', minor: 10000)],
+      toReceive: [],
+      toPay: [],
+      // netWorth omitted → derived = 40000 + 0 − 0 + 10000.
+    );
+    expect(Overview.fromJson(o.toJson()), o);
+    expect(o.heldFor('USD'), 10000);
+    expect(o.netWorthFor('USD'), 50000);
+  });
+
+  test('Overview tolerates a stale cache without the held field', () {
+    // A cache written before the custody feature has no `held` key.
+    final stale = Overview.fromJson({
+      'defaultCurrency': 'USD',
+      'cash': [
+        {'currency': 'USD', 'minor': 5000},
+      ],
+    });
+    expect(stale.held, isEmpty);
+    expect(stale.heldFor('USD'), 0);
+    expect(stale.netWorthFor('USD'), 5000);
+  });
+
+  test('Contact round-trips held balances and tolerates their absence', () {
+    const c = Contact(
+      id: 3,
+      name: 'Omar',
+      outstanding: [],
+      held: [CurrencyBalance(currency: 'USD', balanceMinor: 5000)],
+    );
+    expect(Contact.fromJson(c.toJson()), c);
+    expect(c.primaryHeld?.balanceMinor, 5000);
+
+    // A cache written before the custody feature has no `held` key.
+    final stale = Contact.fromJson({'id': 3, 'name': 'Omar'});
+    expect(stale.held, isEmpty);
+    expect(stale.primaryHeld, isNull);
+  });
 }

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '/core/constants/currencies.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
 import '/core/utils/money_formatter.dart';
@@ -81,6 +82,33 @@ class _ContactDetailViewState extends State<_ContactDetailView>
     await context.read<SummaryCubit>().refresh();
     if (!mounted) return;
     await context.read<ContactDetailCubit>().refresh();
+  }
+
+  /// Switch the account to another currency's ledger — an existing one, or a
+  /// new one picked from the full list (the backend creates it on demand).
+  Future<void> _pickAndAddCurrency() async {
+    final lang = Localizations.localeOf(context).languageCode;
+    final selected = context.read<ContactDetailCubit>().state.selectedCurrency;
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final c in kCurrencies)
+              ListTile(
+                title: Text('${c.code} · ${c.name(lang)}'),
+                trailing: c.code == selected ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(context, c.code),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked != null && mounted) {
+      await context.read<ContactDetailCubit>().selectCurrency(picked);
+    }
   }
 
   Future<void> _openAddTransaction(int ledgerId, String currency) async {
@@ -264,10 +292,11 @@ class _ContactDetailViewState extends State<_ContactDetailView>
       );
     }
 
-    final currency = detail.currentLedger?.currency ?? 'USD';
+    final currency = detail.selectedCurrency ?? detail.currentLedger?.currency ?? 'USD';
     return Column(
       children: [
-        const _Header(),
+        _currencyBar(currency),
+        _Header(currency: currency),
         TabBar(
           controller: _tab,
           tabs: [
@@ -290,18 +319,61 @@ class _ContactDetailViewState extends State<_ContactDetailView>
       ],
     );
   }
+
+  /// Horizontal chips to switch the account between its currencies, plus a "+"
+  /// to open a ledger in a new currency. Currencies come from the contact's
+  /// summaries (those with entries) unioned with the currently selected one.
+  Widget _currencyBar(String selected) {
+    final summaries = context.watch<SummaryCubit>().state.summaries;
+    final currencies = <String>{...summaries.map((s) => s.currency), selected}.toList()..sort();
+    final busy = context.watch<ContactDetailCubit>().state.status == ContactDetailStatus.loading;
+
+    return SizedBox(
+      height: 48,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        children: [
+          for (final c in currencies)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: ChoiceChip(
+                label: Text(c),
+                selected: c == selected,
+                onSelected: busy
+                    ? null
+                    : (_) => context.read<ContactDetailCubit>().selectCurrency(c),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: ActionChip(
+              avatar: const Icon(Icons.add, size: 18),
+              label: Text(context.tr(TranslationKeys.selectCurrency)),
+              onPressed: busy ? null : _pickAndAddCurrency,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Compact rings row at the very top of the account: Received · Gave · Balance
 /// for the primary currency (from the summary endpoint).
 class _Header extends StatelessWidget {
-  const _Header();
+  const _Header({required this.currency});
+
+  final String currency;
 
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<SummaryCubit, SummaryState>(
       builder: (context, state) {
-        final s = state.primary;
+        // Show the selected currency's summary (empty state for a currency with
+        // no entries yet, e.g. one the user just opened via the "+" chip).
+        final matches = state.summaries.where((e) => e.currency == currency);
+        final s = matches.isNotEmpty ? matches.first : null;
         if (s == null || s.isEmpty) {
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
@@ -345,6 +417,15 @@ class _Header extends StatelessWidget {
                 inRing: false,
                 emphasize: true,
               ),
+              // My own money kept with him (custody/أمانة) — a second headline.
+              if (s.heldMinor != 0)
+                DonutRow(
+                  label: context.tr(TranslationKeys.heldWithHim),
+                  minor: s.heldMinor,
+                  color: context.colors.tertiary,
+                  inRing: false,
+                  emphasize: true,
+                ),
               if (lent > 0)
                 DonutRow(
                   label: context.tr(TranslationKeys.lend),

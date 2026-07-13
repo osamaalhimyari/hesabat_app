@@ -51,13 +51,90 @@ class _AllTransactionsViewState extends State<_AllTransactionsView> {
     ]);
   }
 
-  Future<void> _openRow(Transaction tx) async {
+  /// Row tap → a sheet to edit or delete the entry (works for both personal and
+  /// account/debt entries), plus a shortcut to open the person's account.
+  void _openRow(Transaction tx) {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetCtx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: Text(sheetCtx.tr(TranslationKeys.editTransaction)),
+              onTap: () {
+                Navigator.pop(sheetCtx);
+                _editRow(tx);
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.delete_outline, color: sheetCtx.colors.error),
+              title: Text(sheetCtx.tr(TranslationKeys.delete)),
+              onTap: () {
+                Navigator.pop(sheetCtx);
+                _confirmDelete(tx);
+              },
+            ),
+            if (tx.contactId != null)
+              ListTile(
+                leading: const Icon(Icons.account_circle_outlined),
+                title: Text(tx.contactName ?? sheetCtx.tr(TranslationKeys.account)),
+                onTap: () {
+                  Navigator.pop(sheetCtx);
+                  _openAccount(tx.contactId!);
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _editRow(Transaction tx) async {
+    final Object? ok;
     if (tx.isPersonal) {
-      final ok = await context.pushNamed(RoutesNames.globalTransactionForm, extra: {'existing': tx});
-      if (ok == true && mounted) await _refresh();
-    } else if (tx.contactId != null) {
-      await context.pushNamed(RoutesNames.contactDetail, pathParameters: {'contactId': '${tx.contactId}'});
-      if (mounted) await _refresh();
+      ok = await context.pushNamed(RoutesNames.globalTransactionForm, extra: {'existing': tx});
+    } else {
+      // Account/debt entry → open its ledger form (currency locked to the ledger).
+      ok = await context.pushNamed(
+        RoutesNames.transactionForm,
+        pathParameters: {'contactId': '${tx.contactId}'},
+        extra: {'ledgerId': tx.ledgerId, 'currency': tx.currency, 'existing': tx},
+      );
+    }
+    if (ok == true && mounted) await _refresh();
+  }
+
+  Future<void> _openAccount(int contactId) async {
+    await context.pushNamed(RoutesNames.contactDetail, pathParameters: {'contactId': '$contactId'});
+    if (mounted) await _refresh();
+  }
+
+  Future<void> _confirmDelete(Transaction tx) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dctx) => AlertDialog(
+        content: Text(dctx.tr(TranslationKeys.deleteTransactionConfirm)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dctx, false),
+            child: Text(dctx.tr(TranslationKeys.cancel)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dctx, true),
+            child: Text(dctx.tr(TranslationKeys.delete)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final ok = await context.read<TransactionsFeedCubit>().deleteTransaction(tx.id);
+    if (!mounted) return;
+    if (ok) {
+      await context.read<DashboardCubit>().refresh();
+    } else {
+      context.showSnack(context.tr(TranslationKeys.errorUnknown));
     }
   }
 
@@ -246,8 +323,9 @@ class _FeedRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Sign follows the cash flow: money to me is +green, money out is −red.
-    final inflow = tx.type.cashSign > 0;
+    // Sign follows the money flow (cash, or held for hold_spend):
+    // money to me is +green, money out is −red.
+    final inflow = tx.type.flowSign > 0;
     final amountColor = inflow ? context.semantic.success : context.colors.error;
     final who = tx.contactName ?? context.tr(TranslationKeys.personal);
     final category = tx.categoryName;

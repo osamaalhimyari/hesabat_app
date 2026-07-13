@@ -8,6 +8,7 @@ class ContactDetailState extends Equatable {
   const ContactDetailState({
     this.status = ContactDetailStatus.initial,
     this.currentLedger,
+    this.selectedCurrency,
     this.archived = const [],
     this.errorKey,
     this.actionBusy = false,
@@ -15,6 +16,9 @@ class ContactDetailState extends Equatable {
 
   final ContactDetailStatus status;
   final Ledger? currentLedger;
+
+  /// The currency of the ledger currently shown (drives the currency switcher).
+  final String? selectedCurrency;
   final List<Ledger> archived;
   final String? errorKey;
   final bool actionBusy;
@@ -22,6 +26,7 @@ class ContactDetailState extends Equatable {
   ContactDetailState copyWith({
     ContactDetailStatus? status,
     Ledger? currentLedger,
+    String? selectedCurrency,
     List<Ledger>? archived,
     String? errorKey,
     bool clearError = false,
@@ -30,6 +35,7 @@ class ContactDetailState extends Equatable {
     return ContactDetailState(
       status: status ?? this.status,
       currentLedger: currentLedger ?? this.currentLedger,
+      selectedCurrency: selectedCurrency ?? this.selectedCurrency,
       archived: archived ?? this.archived,
       errorKey: clearError ? null : (errorKey ?? this.errorKey),
       actionBusy: actionBusy ?? this.actionBusy,
@@ -37,5 +43,6 @@ class ContactDetailState extends Equatable {
   }
 
   @override
-  List<Object?> get props => [status, currentLedger, archived, errorKey, actionBusy];
+  List<Object?> get props =>
+      [status, currentLedger, selectedCurrency, archived, errorKey, actionBusy];
 }

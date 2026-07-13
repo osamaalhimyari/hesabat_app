@@ -99,6 +99,7 @@ class TransactionsRepositoryImpl implements TransactionsRepository {
   static const _knownCodes = {
     'repayment_exceeds_debt': TranslationKeys.repaymentExceedsDebt,
     'contact_required': TranslationKeys.contactRequired,
+    'insufficient_held': TranslationKeys.insufficientHeld,
     'category_not_found': TranslationKeys.errorNotFound,
   };
 

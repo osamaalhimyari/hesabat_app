@@ -3,6 +3,7 @@ import 'package:hydrated_bloc/hydrated_bloc.dart';
 import '/core/cache/cache_scope.dart';
 import '/core/UseCase/usecase.dart';
 import '../../../domain/entities/transaction.dart';
+import '../../../domain/usecases/delete_transaction_usecase.dart';
 import '../../../domain/usecases/get_feed_usecase.dart';
 import 'transactions_feed_state.dart';
 
@@ -10,9 +11,22 @@ import 'transactions_feed_state.dart';
 /// Persisted via [HydratedCubit] so the feed shows instantly on launch/offline
 /// while [load] refreshes it.
 class TransactionsFeedCubit extends HydratedCubit<TransactionsFeedState> {
-  TransactionsFeedCubit(this._getFeed) : super(const TransactionsFeedState());
+  TransactionsFeedCubit(this._getFeed, this._delete) : super(const TransactionsFeedState());
 
   final GetFeedUseCase _getFeed;
+  final DeleteTransactionUseCase _delete;
+
+  /// Deletes a transaction (any kind), then reloads the feed. Returns true on
+  /// success so the caller can also refresh the dashboard.
+  Future<bool> deleteTransaction(int id) async {
+    final res = await _delete(id);
+    final ok = res.fold((f) {
+      emit(state.copyWith(errorKey: f.message));
+      return false;
+    }, (_) => true);
+    if (ok) await load();
+    return ok;
+  }
 
   Future<void> load() async {
     emit(state.copyWith(status: FeedStatus.loading, clearError: true));

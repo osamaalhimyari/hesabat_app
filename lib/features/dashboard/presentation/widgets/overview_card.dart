@@ -19,6 +19,7 @@ class OverviewCard extends StatelessWidget {
     final cash = overview.cashFor(currency);
     final receive = overview.toReceiveFor(currency);
     final pay = overview.toPayFor(currency);
+    final held = overview.heldFor(currency);
     final net = overview.netWorthFor(currency);
     final netColor = net < 0
         ? context.colors.error
@@ -36,6 +37,14 @@ class OverviewCard extends StatelessWidget {
             minor: cash,
             color: cash < 0 ? context.colors.error : context.semantic.info,
           ),
+          // My own money kept with contacts (custody/أمانة) — hidden while
+          // zero so non-custody dashboards stay unchanged.
+          if (held != 0)
+            DonutRow(
+              label: context.tr(TranslationKeys.withOthers),
+              minor: held,
+              color: context.colors.tertiary,
+            ),
           DonutRow(
             label: context.tr(TranslationKeys.toReceive),
             minor: receive,
