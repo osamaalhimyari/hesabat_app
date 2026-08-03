@@ -1,8 +1,13 @@
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'dart:async';
 
+import 'package:hydrated_bloc/hydrated_bloc.dart';
+
+import '/core/cache/offline_cache.dart';
+import '/core/errors/failures.dart';
 import '/core/UseCase/usecase.dart';
 import '/logic/auth/session_signal.dart';
 import '/logic/auth/token_storage.dart';
+import '../../../data/models/auth_user_model.dart';
 import '../../../domain/entities/auth_user.dart';
 import '../../../domain/usecases/get_me_usecase.dart';
 import '../../../domain/usecases/login_usecase.dart';
@@ -11,8 +16,18 @@ import '../../../domain/usecases/register_usecase.dart';
 import 'auth_state.dart';
 
 /// App-lifetime cubit that owns the authentication state and drives the router
-/// redirect. A 401 anywhere (via [SessionSignal]) forces it back to logged-out.
-class AuthCubit extends Cubit<AuthState> {
+/// redirect.
+///
+/// The session is deliberately long-lived: the stored token has no expiry, so
+/// one login lasts until the user signs out. Only an explicit logout or a real
+/// 401 (token revoked server-side, via [SessionSignal]) returns the app to the
+/// login screen — **never** a network failure.
+///
+/// The signed-in profile is persisted ([HydratedCubit]) so the app launches
+/// straight into the authenticated area while offline, and so
+/// [CacheScope.currentUserId] can unlock the per-user data caches before any
+/// request completes.
+class AuthCubit extends HydratedCubit<AuthState> {
   AuthCubit(
     this._login,
     this._register,
@@ -20,6 +35,7 @@ class AuthCubit extends Cubit<AuthState> {
     this._logout,
     this._tokens,
     this._session,
+    this._cache,
   ) : super(const AuthState()) {
     _session.onUnauthorized = _onUnauthorized;
   }
@@ -30,30 +46,65 @@ class AuthCubit extends Cubit<AuthState> {
   final LogoutUseCase _logout;
   final TokenStorage _tokens;
   final SessionSignal _session;
+  final OfflineCache _cache;
 
-  /// Resolve the stored token on launch: validate it via `me`, else logged-out.
+  bool _revalidating = false;
+
+  /// Resolve the stored token on launch.
   ///
   /// Runs fire-and-forget from `main`, so it must ALWAYS reach a terminal
-  /// status — otherwise the router stays on the splash screen forever. Any
-  /// unexpected failure (e.g. secure-storage read throwing) falls back to
-  /// unauthenticated so the app lands on login instead of hanging.
+  /// status — otherwise the router stays on the splash screen forever. A token
+  /// on disk is enough to enter the app: the profile refresh happens in the
+  /// background so a missing connection never blocks (or ends) the session.
   Future<void> bootstrap() async {
     try {
       final token = await _tokens.read();
       if (token == null) {
-        emit(state.copyWith(status: AuthStatus.unauthenticated));
+        await _endSession();
         return;
       }
+      if (state.user != null) {
+        // Restored profile → straight in, then refresh in the background.
+        emit(state.copyWith(status: AuthStatus.authenticated));
+        unawaited(revalidate());
+        return;
+      }
+      // No persisted profile (first launch after signing in on an older build).
+      // Fetch it once; if we're offline, keep the session anyway — the profile
+      // fills in on the next successful refresh.
+      await revalidate();
+      if (state.status == AuthStatus.unknown) {
+        emit(state.copyWith(status: AuthStatus.authenticated));
+      }
+    } catch (_) {
+      // Never hang on the splash screen: fall back to the stored session if we
+      // have one, otherwise to the login screen.
+      emit(state.copyWith(
+        status: _tokens.cached != null ? AuthStatus.authenticated : AuthStatus.unauthenticated,
+      ));
+    }
+  }
+
+  /// Refresh the cached profile using the stored token.
+  ///
+  /// Offline-tolerant by design: a transport failure is ignored (the session
+  /// and its cached data stay put). Only [UnauthorizedFailure] — a token the
+  /// server no longer accepts — ends the session.
+  Future<void> revalidate() async {
+    if (_revalidating || _tokens.cached == null) return;
+    _revalidating = true;
+    try {
       final res = await _getMe(const NoParams());
       await res.fold(
-        (_) async {
-          await _tokens.clear();
-          emit(state.copyWith(status: AuthStatus.unauthenticated, clearUser: true));
+        (f) async {
+          if (f is UnauthorizedFailure) await _endSession();
         },
         (user) async => emit(state.copyWith(status: AuthStatus.authenticated, user: user)),
       );
     } catch (_) {
-      emit(state.copyWith(status: AuthStatus.unauthenticated, clearUser: true));
+      // Ignored on purpose — a failed refresh must never sign the user out.
+    } finally {
+      _revalidating = false;
     }
   }
 
@@ -87,7 +138,7 @@ class AuthCubit extends Cubit<AuthState> {
 
   Future<void> logout() async {
     await _logout(const NoParams());
-    emit(const AuthState(status: AuthStatus.unauthenticated));
+    await _endSession();
   }
 
   /// Replace the cached user (e.g. after Settings changes the default currency)
@@ -96,6 +147,30 @@ class AuthCubit extends Cubit<AuthState> {
 
   void clearError() => emit(state.copyWith(clearError: true));
 
-  void _onUnauthorized() =>
-      emit(state.copyWith(status: AuthStatus.unauthenticated, clearUser: true, clearError: true));
+  /// Drop every trace of the session: token, persisted profile and the
+  /// offline data caches that were scoped to it.
+  Future<void> _endSession() async {
+    await _tokens.clear();
+    await clear(); // persisted auth state
+    emit(const AuthState(status: AuthStatus.unauthenticated));
+    await _cache.clear();
+  }
+
+  void _onUnauthorized() => unawaited(_endSession());
+
+  @override
+  AuthState? fromJson(Map<String, dynamic> json) {
+    final user = json['user'];
+    if (user is! Map) return null;
+    // Status stays `unknown`: only [bootstrap] — which knows whether a token
+    // is actually on disk — may declare the session authenticated.
+    return AuthState(user: AuthUserModel.fromJson(Map<String, dynamic>.from(user)));
+  }
+
+  @override
+  Map<String, dynamic>? toJson(AuthState state) {
+    final user = state.user;
+    if (state.status != AuthStatus.authenticated || user == null) return null;
+    return {'user': user.toJson()};
+  }
 }

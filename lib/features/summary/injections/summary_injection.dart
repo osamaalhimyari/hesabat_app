@@ -1,5 +1,6 @@
 import 'package:get_it/get_it.dart';
 
+import '/core/cache/offline_cache.dart';
 import '/core/network/api_client.dart';
 import '../data/datasources/summary_remote_datasource.dart';
 import '../data/repositories/summary_repository_impl.dart';
@@ -20,5 +21,7 @@ Future<void> injectSummarySingletons(GetIt sl) async {
 }
 
 Future<void> injectSummaryFactories(GetIt sl) async {
-  sl.registerFactory<SummaryCubit>(() => SummaryCubit(sl<GetContactSummaryUseCase>()));
+  sl.registerFactory<SummaryCubit>(
+    () => SummaryCubit(sl<GetContactSummaryUseCase>(), sl<OfflineCache>()),
+  );
 }

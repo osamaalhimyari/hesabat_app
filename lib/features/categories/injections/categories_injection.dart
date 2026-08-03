@@ -1,5 +1,6 @@
 import 'package:get_it/get_it.dart';
 
+import '/core/cache/offline_cache.dart';
 import '/core/network/api_client.dart';
 import '../data/datasources/categories_remote_datasource.dart';
 import '../data/repositories/categories_repository_impl.dart';
@@ -33,6 +34,7 @@ Future<void> injectCategoriesFactories(GetIt sl) async {
       sl<GetCategoriesUseCase>(),
       sl<CreateCategoryUseCase>(),
       sl<DeleteCategoryUseCase>(),
+      sl<OfflineCache>(),
     ),
   );
 }

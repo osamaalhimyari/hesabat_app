@@ -1,29 +1,56 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '/core/cache/offline_cache.dart';
+import '../../../domain/entities/transaction.dart';
 import '../../../domain/usecases/delete_transaction_usecase.dart';
 import '../../../domain/usecases/get_transactions_usecase.dart';
 import 'transactions_state.dart';
 
 /// Owns the transaction rows for a single ledger (the ledger table body).
+/// Each ledger's rows are cached in [OfflineCache] so the table still renders
+/// without a connection while [load] refreshes it.
 class TransactionsCubit extends Cubit<TransactionsState> {
-  TransactionsCubit(this._get, this._delete) : super(const TransactionsState());
+  TransactionsCubit(this._get, this._delete, this._cache) : super(const TransactionsState());
 
   final GetTransactionsUseCase _get;
   final DeleteTransactionUseCase _delete;
+  final OfflineCache _cache;
 
   int? _ledgerId;
 
   Future<void> load(int ledgerId) async {
+    // A refresh of the same ledger keeps its rows on screen; switching ledgers
+    // must not show the previous one's rows while the new ones load.
+    final isRefresh = _ledgerId == ledgerId;
     _ledgerId = ledgerId;
-    emit(state.copyWith(status: TransactionsStatus.loading, clearError: true));
+    final cached = _cache
+        .readList(OfflineCacheKeys.ledgerTransactions(ledgerId), 'transactions')
+        .map(Transaction.fromJson)
+        .toList();
+    emit(TransactionsState(
+      status: TransactionsStatus.loading,
+      transactions: cached.isEmpty && isRefresh ? state.transactions : cached,
+    ));
+
     final res = await _get(ledgerId);
-    res.fold(
-      (f) => emit(state.copyWith(status: TransactionsStatus.failure, errorKey: f.message)),
-      (list) => emit(state.copyWith(
-        status: TransactionsStatus.success,
-        transactions: list,
-        clearError: true,
+    await res.fold(
+      (f) async => emit(state.copyWith(
+        // Keep the cached rows visible; only surface a failure with nothing to show.
+        status: state.transactions.isEmpty
+            ? TransactionsStatus.failure
+            : TransactionsStatus.success,
+        errorKey: f.message,
       )),
+      (list) async {
+        emit(state.copyWith(
+          status: TransactionsStatus.success,
+          transactions: list,
+          clearError: true,
+        ));
+        await _cache.write(OfflineCacheKeys.ledgerTransactions(ledgerId), {
+          'transactions': list.map((t) => t.toJson()).toList(),
+        });
+      },
     );
   }
 

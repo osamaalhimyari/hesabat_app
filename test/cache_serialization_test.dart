@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hesabat_app/features/categories/domain/entities/category.dart';
 import 'package:hesabat_app/features/contacts/domain/entities/contact.dart';
 import 'package:hesabat_app/features/contacts/domain/entities/currency_balance.dart';
 import 'package:hesabat_app/features/dashboard/domain/entities/overview.dart';
+import 'package:hesabat_app/features/ledgers/domain/entities/ledger.dart';
+import 'package:hesabat_app/features/summary/domain/entities/currency_summary.dart';
 import 'package:hesabat_app/features/transactions/domain/entities/transaction.dart';
 import 'package:hesabat_app/features/transactions/domain/entities/transaction_type.dart';
 
@@ -157,5 +160,57 @@ void main() {
     final stale = Contact.fromJson({'id': 3, 'name': 'Omar'});
     expect(stale.held, isEmpty);
     expect(stale.primaryHeld, isNull);
+  });
+
+  test('Ledger round-trips an active ledger with balances', () {
+    final ledger = Ledger(
+      id: 12,
+      contactId: 3,
+      title: 'Shop',
+      currency: 'IQD',
+      status: 'active',
+      openedAt: DateTime(2026, 1, 9),
+      balance: const [CurrencyBalance(currency: 'IQD', balanceMinor: -25000)],
+    );
+    final back = Ledger.fromJson(ledger.toJson());
+    expect(back, ledger);
+    expect(back.isActive, isTrue);
+    expect(back.primaryBalance?.balanceMinor, -25000);
+  });
+
+  test('Ledger round-trips an archived ledger (closedAt set)', () {
+    final ledger = Ledger(
+      id: 13,
+      contactId: 3,
+      currency: 'USD',
+      status: 'archived',
+      openedAt: DateTime(2025, 4, 1),
+      closedAt: DateTime(2026, 2, 2),
+    );
+    final back = Ledger.fromJson(ledger.toJson());
+    expect(back, ledger);
+    expect(back.isActive, isFalse);
+    expect(back.closedAt, DateTime(2026, 2, 2));
+  });
+
+  test('CurrencySummary round-trips every total', () {
+    const summary = CurrencySummary(
+      currency: 'EUR',
+      lendMinor: 1000,
+      borrowMinor: 250,
+      receiptMinor: 400,
+      expenseMinor: 125,
+      repaymentReceivedMinor: 300,
+      repaymentMadeMinor: 50,
+      netMinor: 775,
+      heldMinor: 900,
+      direction: 'owed_to_user',
+    );
+    expect(CurrencySummary.fromJson(summary.toJson()), summary);
+  });
+
+  test('Category round-trips', () {
+    const category = Category(id: 4, name: 'salary');
+    expect(Category.fromJson(category.toJson()), category);
   });
 }

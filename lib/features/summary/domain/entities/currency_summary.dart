@@ -48,6 +48,32 @@ class CurrencySummary extends Equatable {
   /// Excludes lending and repayments — those are pure debt mechanics.
   int get gaveMinor => expenseMinor;
 
+  Map<String, dynamic> toJson() => {
+    'currency': currency,
+    'lendMinor': lendMinor,
+    'borrowMinor': borrowMinor,
+    'receiptMinor': receiptMinor,
+    'expenseMinor': expenseMinor,
+    'repaymentReceivedMinor': repaymentReceivedMinor,
+    'repaymentMadeMinor': repaymentMadeMinor,
+    'netMinor': netMinor,
+    'heldMinor': heldMinor,
+    'direction': direction,
+  };
+
+  static CurrencySummary fromJson(Map<String, dynamic> j) => CurrencySummary(
+    currency: j['currency']?.toString() ?? 'USD',
+    lendMinor: (j['lendMinor'] as num?)?.toInt() ?? 0,
+    borrowMinor: (j['borrowMinor'] as num?)?.toInt() ?? 0,
+    receiptMinor: (j['receiptMinor'] as num?)?.toInt() ?? 0,
+    expenseMinor: (j['expenseMinor'] as num?)?.toInt() ?? 0,
+    repaymentReceivedMinor: (j['repaymentReceivedMinor'] as num?)?.toInt() ?? 0,
+    repaymentMadeMinor: (j['repaymentMadeMinor'] as num?)?.toInt() ?? 0,
+    netMinor: (j['netMinor'] as num?)?.toInt() ?? 0,
+    heldMinor: (j['heldMinor'] as num?)?.toInt() ?? 0,
+    direction: j['direction']?.toString() ?? 'settled',
+  );
+
   @override
   List<Object?> get props => [
     currency,

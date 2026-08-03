@@ -2,6 +2,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '/core/cache/offline_cache.dart';
 import '/core/network/api_client.dart';
 import '/core/network/dio_api_client.dart';
 import '/core/services/locale_service.dart';
@@ -36,6 +37,7 @@ Future<void> injectSingletons(GetIt sl) async {
   // ===== Storage =====
   final prefs = await SharedPreferences.getInstance();
   sl.registerLazySingleton<KeyValueStorage>(() => SharedPrefsStorage(prefs));
+  sl.registerLazySingleton<OfflineCache>(() => OfflineCache(sl<KeyValueStorage>()));
   sl.registerLazySingleton<TokenStorage>(() => TokenStorage(const FlutterSecureStorage()));
   sl.registerSingleton<SessionSignal>(SessionSignal());
 

@@ -7,4 +7,7 @@ abstract class KeyValueStorage {
   bool? getBool(String key);
   Future<void> setBool(String key, bool value);
   Future<void> remove(String key);
+
+  /// Every key currently stored — lets a namespaced cache sweep its own keys.
+  Iterable<String> keys();
 }

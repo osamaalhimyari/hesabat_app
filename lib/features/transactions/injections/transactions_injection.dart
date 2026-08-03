@@ -1,5 +1,6 @@
 import 'package:get_it/get_it.dart';
 
+import '/core/cache/offline_cache.dart';
 import '/core/network/api_client.dart';
 import '../data/datasources/transactions_remote_datasource.dart';
 import '../data/repositories/transactions_repository_impl.dart';
@@ -30,7 +31,11 @@ Future<void> injectTransactionsSingletons(GetIt sl) async {
 
 Future<void> injectTransactionsFactories(GetIt sl) async {
   sl.registerFactory<TransactionsCubit>(
-    () => TransactionsCubit(sl<GetTransactionsUseCase>(), sl<DeleteTransactionUseCase>()),
+    () => TransactionsCubit(
+      sl<GetTransactionsUseCase>(),
+      sl<DeleteTransactionUseCase>(),
+      sl<OfflineCache>(),
+    ),
   );
   sl.registerFactory<TransactionsFeedCubit>(
     () => TransactionsFeedCubit(sl<GetFeedUseCase>(), sl<DeleteTransactionUseCase>()),

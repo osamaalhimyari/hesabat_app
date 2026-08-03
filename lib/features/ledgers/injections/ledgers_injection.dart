@@ -1,5 +1,6 @@
 import 'package:get_it/get_it.dart';
 
+import '/core/cache/offline_cache.dart';
 import '/core/network/api_client.dart';
 import '../data/datasources/ledgers_remote_datasource.dart';
 import '../data/repositories/ledgers_repository_impl.dart';
@@ -31,6 +32,7 @@ Future<void> injectLedgersFactories(GetIt sl) async {
       sl<GetArchivedLedgersUseCase>(),
       sl<ArchiveLedgerUseCase>(),
       sl<StartNewLedgerUseCase>(),
+      sl<OfflineCache>(),
     ),
   );
 }

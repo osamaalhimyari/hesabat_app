@@ -21,6 +21,9 @@ class SharedPrefsStorage implements KeyValueStorage {
 
   @override
   Future<void> remove(String key) => _prefs.remove(key);
+
+  @override
+  Iterable<String> keys() => _prefs.getKeys();
 }
 
 /// Well-known storage keys, centralized so they cannot drift.

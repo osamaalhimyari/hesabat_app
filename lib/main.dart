@@ -56,8 +56,36 @@ Future<void> _initHydratedStorage() async {
   }
 }
 
-class App extends StatelessWidget {
+class App extends StatefulWidget {
   const App({super.key});
+
+  @override
+  State<App> createState() => _AppState();
+}
+
+class _AppState extends State<App> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Refresh the signed-in profile whenever the app comes back to the
+  /// foreground. This is how a session that launched offline (no profile yet,
+  /// caches locked) heals itself once connectivity returns — the refresh is
+  /// silent and never signs the user out on failure.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(sl<AuthCubit>().revalidate());
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

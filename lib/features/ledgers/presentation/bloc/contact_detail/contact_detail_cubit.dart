@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '/core/cache/offline_cache.dart';
 import '/core/localization/translation_keys.dart';
 import '../../../domain/entities/ledger.dart';
 import '../../../domain/usecases/archive_ledger_usecase.dart';
@@ -10,21 +11,35 @@ import 'contact_detail_state.dart';
 
 /// Owns the two-tab contact detail: the current (active) ledger and the list of
 /// archived ledgers, plus the archive / start-new lifecycle actions.
+///
+/// Offline-first: the last-known ledgers for the contact are cached in
+/// [OfflineCache] and shown instantly, so the account stays readable without a
+/// connection while [load] refreshes it in the background.
 class ContactDetailCubit extends Cubit<ContactDetailState> {
-  ContactDetailCubit(this._getCurrent, this._getArchived, this._archive, this._startNew)
-      : super(const ContactDetailState());
+  ContactDetailCubit(
+    this._getCurrent,
+    this._getArchived,
+    this._archive,
+    this._startNew,
+    this._cache,
+  ) : super(const ContactDetailState());
 
   final GetCurrentLedgerUseCase _getCurrent;
   final GetArchivedLedgersUseCase _getArchived;
   final ArchiveLedgerUseCase _archive;
   final StartNewLedgerUseCase _startNew;
+  final OfflineCache _cache;
 
   int? _contactId;
 
   Future<void> load(int contactId, {String? currency}) async {
     _contactId = contactId;
     final wantCurrency = currency ?? state.selectedCurrency;
-    emit(state.copyWith(
+
+    // Paint the cached snapshot for this currency first — on a cold, offline
+    // start it is the only thing the screen will ever have.
+    final cached = _readCache(contactId, wantCurrency);
+    emit((cached ?? state).copyWith(
       status: ContactDetailStatus.loading,
       selectedCurrency: wantCurrency,
       clearError: true,
@@ -40,8 +55,11 @@ class ContactDetailCubit extends Cubit<ContactDetailState> {
     archivedRes.fold((f) => error ??= f.message, (l) => archived = l);
 
     if (current == null) {
+      // Offline / server error: keep showing what we have instead of blanking
+      // the account. Only report a failure when there is nothing to show.
+      final hasCached = state.currentLedger != null;
       emit(state.copyWith(
-        status: ContactDetailStatus.failure,
+        status: hasCached ? ContactDetailStatus.ready : ContactDetailStatus.failure,
         errorKey: error ?? TranslationKeys.errorUnknown,
       ));
       return;
@@ -54,7 +72,38 @@ class ContactDetailCubit extends Cubit<ContactDetailState> {
       archived: archived,
       clearError: true,
     ));
+    await _writeCache(contactId, wantCurrency, current!, archived);
+    // Also index it under the currency the server picked, so the next cold
+    // start (which asks for no currency in particular) finds this snapshot.
+    if (wantCurrency != current!.currency) {
+      await _writeCache(contactId, current!.currency, current!, archived);
+    }
   }
+
+  ContactDetailState? _readCache(int contactId, String? currency) {
+    final json = _cache.read(OfflineCacheKeys.contactDetail(contactId, currency));
+    final current = json?['current'];
+    if (current is! Map) return null;
+    return ContactDetailState(
+      status: ContactDetailStatus.ready,
+      currentLedger: Ledger.fromJson(Map<String, dynamic>.from(current)),
+      selectedCurrency: currency,
+      archived: (json?['archived'] as List? ?? const [])
+          .whereType<Map>()
+          .map((m) => Ledger.fromJson(Map<String, dynamic>.from(m)))
+          .toList(),
+    );
+  }
+
+  Future<void> _writeCache(
+    int contactId,
+    String? currency,
+    Ledger current,
+    List<Ledger> archived,
+  ) => _cache.write(OfflineCacheKeys.contactDetail(contactId, currency), {
+    'current': current.toJson(),
+    'archived': archived.map((l) => l.toJson()).toList(),
+  });
 
   /// Switch the account to a different currency's active ledger (created on the
   /// backend if the contact has no entries in it yet).

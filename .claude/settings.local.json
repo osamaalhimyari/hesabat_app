@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//c/xampp/htdocs/projects/mine/hisabat/hesabat/app/services/**)"
+    ]
+  }
+}

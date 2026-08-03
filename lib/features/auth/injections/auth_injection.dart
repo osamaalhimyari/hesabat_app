@@ -1,5 +1,6 @@
 import 'package:get_it/get_it.dart';
 
+import '/core/cache/offline_cache.dart';
 import '/core/network/api_client.dart';
 import '/logic/auth/session_signal.dart';
 import '/logic/auth/token_storage.dart';
@@ -36,6 +37,7 @@ Future<void> injectAuthSingletons(GetIt sl) async {
       sl<LogoutUseCase>(),
       sl<TokenStorage>(),
       sl<SessionSignal>(),
+      sl<OfflineCache>(),
     ),
   );
 }
