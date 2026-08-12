@@ -67,11 +67,15 @@ class _LedgerTableState extends State<LedgerTable> {
     for (final t in inCurrency) {
       if (!_matches(t)) continue;
       running += t.signedMinor; // 0 for receipt/expense — balance only moves on debt rows
-      // flowSign, not cashSign: hold_spend (cash 0) still flowed OUT of my held money.
-      if (t.type.flowSign > 0) {
-        received += t.amountMinor;
-      } else {
-        gave += t.amountMinor;
+      // Money-moved totals only: a due records a debt without anyone handing
+      // over anything, so counting it here would invent cash that never moved.
+      if (t.type.movesMoney) {
+        // flowSign, not cashSign: hold_spend (cash 0) still flowed OUT of my held money.
+        if (t.type.flowSign > 0) {
+          received += t.amountMinor;
+        } else {
+          gave += t.amountMinor;
+        }
       }
       rows.add(_RowData(t, running));
     }
@@ -181,9 +185,10 @@ class _EntryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tx = row.tx;
-    // Amount sign/color follow the money flow (cash, or held for hold_spend):
-    // money to me is +green, out is −red.
-    final inflow = tx.type.flowSign > 0;
+    // Amount sign/color follow the money flow (cash, or held for hold_spend);
+    // for a due, which moves no money, they follow the debt direction instead.
+    // In my favour is +green, against me is −red.
+    final inflow = tx.type.displaySign > 0;
     final amountColor = inflow ? context.semantic.success : context.colors.error;
     final balanceColor = row.balanceMinor > 0
         ? context.semantic.success

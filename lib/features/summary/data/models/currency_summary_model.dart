@@ -16,6 +16,9 @@ class CurrencySummaryModel {
       expenseMinor: _minor(totals['expense']),
       repaymentReceivedMinor: _minor(totals['repaymentReceived'] ?? totals['repayment_received']),
       repaymentMadeMinor: _minor(totals['repaymentMade'] ?? totals['repayment_made']),
+      // Absent from responses older than the due types → 0.
+      dueToMeMinor: _minor(totals['dueToMe'] ?? totals['due_to_me']),
+      dueFromMeMinor: _minor(totals['dueFromMe'] ?? totals['due_from_me']),
       netMinor: _minor(net),
       // `held` is absent from responses older than the custody feature → 0.
       heldMinor: _minor(json['held']),

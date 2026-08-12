@@ -16,4 +16,8 @@ Color txTypeColor(BuildContext context, TxType type) => switch (type) {
       TxType.holdDeposit => context.colors.tertiary,
       TxType.holdWithdraw => context.semantic.info,
       TxType.holdSpend => context.semantic.warning,
+      // Dues share the debt family's colors — same meaning for the balance,
+      // only without the cash movement.
+      TxType.dueToMe => context.semantic.success,
+      TxType.dueFromMe => context.colors.error,
     };

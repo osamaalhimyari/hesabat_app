@@ -438,6 +438,20 @@ class _Header extends StatelessWidget {
                   minor: borrowed,
                   color: context.semantic.success,
                 ),
+              // Dues sit next to their debt counterparts: same effect on the
+              // balance, only without any money having changed hands.
+              if (s.dueToMeMinor > 0)
+                DonutRow(
+                  label: context.tr(TranslationKeys.dueToMe),
+                  minor: s.dueToMeMinor,
+                  color: context.semantic.success,
+                ),
+              if (s.dueFromMeMinor > 0)
+                DonutRow(
+                  label: context.tr(TranslationKeys.dueFromMe),
+                  minor: s.dueFromMeMinor,
+                  color: context.colors.error,
+                ),
               if (gave > 0)
                 DonutRow(
                   label: context.tr(TranslationKeys.expense),

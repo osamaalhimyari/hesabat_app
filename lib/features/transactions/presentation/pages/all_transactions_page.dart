@@ -8,6 +8,7 @@ import '/core/localization/translation_keys.dart';
 import '/core/utils/money_formatter.dart';
 import '/features/dashboard/presentation/bloc/dashboard_cubit.dart';
 import '/features/dashboard/presentation/bloc/dashboard_state.dart';
+import '/features/dashboard/presentation/widgets/overview_dialog.dart';
 import '/features/dashboard/presentation/widgets/overview_pager.dart';
 import '/injections/injection.dart';
 import '/routes/routes_names.dart';
@@ -228,11 +229,19 @@ class _OverviewHeader extends StatelessWidget {
     return BlocBuilder<DashboardCubit, DashboardState>(
       builder: (context, state) {
         final o = state.overview;
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: o == null
-              ? const SizedBox(height: 120, child: Center(child: CircularProgressIndicator()))
-              : OverviewPager(overview: o),
+        if (o == null) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: SizedBox(height: 120, child: Center(child: CircularProgressIndicator())),
+          );
+        }
+        // Same gesture as on Home: tap the rings for the full-size breakdown.
+        return InkWell(
+          onTap: () => OverviewDialog.show(context, o),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: OverviewPager(overview: o),
+          ),
         );
       },
     );
@@ -323,9 +332,10 @@ class _FeedRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Sign follows the money flow (cash, or held for hold_spend):
-    // money to me is +green, money out is −red.
-    final inflow = tx.type.flowSign > 0;
+    // Sign follows the money flow (cash, or held for hold_spend); for a due,
+    // which moves no money, it follows the debt direction instead.
+    // In my favour is +green, against me is −red.
+    final inflow = tx.type.displaySign > 0;
     final amountColor = inflow ? context.semantic.success : context.colors.error;
     final who = tx.contactName ?? context.tr(TranslationKeys.personal);
     final category = tx.categoryName;

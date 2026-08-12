@@ -62,6 +62,14 @@ const Map<String, String> enUs = {
   'insufficient_held': "More than what he's holding for you.",
   'held_outstanding': 'He still holds money for you — take it back before closing this ledger.',
 
+  'kind_dues': 'Dues',
+  'due_to_me': 'Owed to me',
+  'due_from_me': 'Owed by me',
+  'note_due_to_me':
+      'He owes you this amount — e.g. the unpaid part of your salary. No money left your wallet.',
+  'note_due_from_me':
+      'You owe him this amount — e.g. goods taken on credit. No money entered your wallet.',
+
   'note_lend': 'You give money to them — they will owe you.',
   'note_borrow': 'You take money from them — you will owe them.',
   'note_receipt': "You receive money. It's added to your money, and you don't owe anyone.",
@@ -123,6 +131,7 @@ const Map<String, String> enUs = {
   'net': 'Net',
   'opened_on': 'Opened',
   'closed_on': 'Closed',
+  'close': 'Close',
   'amount_positive': 'Enter a valid amount.',
 
   'settings': 'Settings',

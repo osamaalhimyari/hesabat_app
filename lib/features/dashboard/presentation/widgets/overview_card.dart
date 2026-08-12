@@ -9,10 +9,19 @@ import 'segment_donut.dart';
 /// beside it: My money · Owed to me · I owe (ring arcs) plus Net worth. The
 /// currency code sits in the donut hole.
 class OverviewCard extends StatelessWidget {
-  const OverviewCard({super.key, required this.overview, required this.currency});
+  const OverviewCard({
+    super.key,
+    required this.overview,
+    required this.currency,
+    this.diameter,
+  });
 
   final Overview overview;
   final String currency;
+
+  /// Ring size; defaults to [SegmentDonut]'s compact size. The overview dialog
+  /// passes a larger one.
+  final double? diameter;
 
   @override
   Widget build(BuildContext context) {
@@ -31,6 +40,7 @@ class OverviewCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: SegmentDonut(
         currency: currency,
+        diameter: diameter ?? 104,
         rows: [
           DonutRow(
             label: context.tr(TranslationKeys.myMoney),

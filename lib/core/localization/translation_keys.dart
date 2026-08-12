@@ -69,6 +69,13 @@ class TranslationKeys {
   static const insufficientHeld = 'insufficient_held';
   static const heldOutstanding = 'held_outstanding';
 
+  // Dues — a debt for money that never passed through the wallet
+  static const dueToMe = 'due_to_me';
+  static const dueFromMe = 'due_from_me';
+  static const noteDueToMe = 'note_due_to_me';
+  static const noteDueFromMe = 'note_due_from_me';
+  static const kindDues = 'kind_dues';
+
   // Per-type explanatory note cards (shown under the type picker)
   static const noteLend = 'note_lend';
   static const noteBorrow = 'note_borrow';
@@ -138,6 +145,7 @@ class TranslationKeys {
   static const net = 'net';
   static const openedOn = 'opened_on';
   static const closedOn = 'closed_on';
+  static const close = 'close';
   static const amountPositive = 'amount_positive';
 
   // Settings

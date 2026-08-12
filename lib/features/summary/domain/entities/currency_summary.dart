@@ -1,7 +1,7 @@
 import 'package:equatable/equatable.dart';
 
-/// Per-currency totals (all six transaction types) + the signed net, for the
-/// contact header rings.
+/// Per-currency totals per transaction type + the signed net, for the contact
+/// header rings.
 class CurrencySummary extends Equatable {
   final String currency;
   final int lendMinor;
@@ -10,6 +10,10 @@ class CurrencySummary extends Equatable {
   final int expenseMinor;
   final int repaymentReceivedMinor;
   final int repaymentMadeMinor;
+
+  /// Debts recorded without money changing hands (e.g. unpaid salary).
+  final int dueToMeMinor;
+  final int dueFromMeMinor;
   final int netMinor;
 
   /// "My money with him" (custody/أمانة) for this currency.
@@ -26,6 +30,8 @@ class CurrencySummary extends Equatable {
     required this.expenseMinor,
     this.repaymentReceivedMinor = 0,
     this.repaymentMadeMinor = 0,
+    this.dueToMeMinor = 0,
+    this.dueFromMeMinor = 0,
     required this.netMinor,
     this.heldMinor = 0,
     required this.direction,
@@ -38,6 +44,8 @@ class CurrencySummary extends Equatable {
       expenseMinor == 0 &&
       repaymentReceivedMinor == 0 &&
       repaymentMadeMinor == 0 &&
+      dueToMeMinor == 0 &&
+      dueFromMeMinor == 0 &&
       heldMinor == 0;
 
   /// Total money actually received by the user (gifts/revenue only).
@@ -56,6 +64,8 @@ class CurrencySummary extends Equatable {
     'expenseMinor': expenseMinor,
     'repaymentReceivedMinor': repaymentReceivedMinor,
     'repaymentMadeMinor': repaymentMadeMinor,
+    'dueToMeMinor': dueToMeMinor,
+    'dueFromMeMinor': dueFromMeMinor,
     'netMinor': netMinor,
     'heldMinor': heldMinor,
     'direction': direction,
@@ -69,6 +79,9 @@ class CurrencySummary extends Equatable {
     expenseMinor: (j['expenseMinor'] as num?)?.toInt() ?? 0,
     repaymentReceivedMinor: (j['repaymentReceivedMinor'] as num?)?.toInt() ?? 0,
     repaymentMadeMinor: (j['repaymentMadeMinor'] as num?)?.toInt() ?? 0,
+    // Absent from caches written before the due types existed → 0.
+    dueToMeMinor: (j['dueToMeMinor'] as num?)?.toInt() ?? 0,
+    dueFromMeMinor: (j['dueFromMeMinor'] as num?)?.toInt() ?? 0,
     netMinor: (j['netMinor'] as num?)?.toInt() ?? 0,
     heldMinor: (j['heldMinor'] as num?)?.toInt() ?? 0,
     direction: j['direction']?.toString() ?? 'settled',
@@ -83,6 +96,8 @@ class CurrencySummary extends Equatable {
     expenseMinor,
     repaymentReceivedMinor,
     repaymentMadeMinor,
+    dueToMeMinor,
+    dueFromMeMinor,
     netMinor,
     heldMinor,
     direction,

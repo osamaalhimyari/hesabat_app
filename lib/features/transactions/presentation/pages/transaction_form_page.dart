@@ -25,9 +25,10 @@ import '../widgets/tx_type_visuals.dart';
 /// Marker returned by the category picker to clear the current tag.
 const _kNoneCategory = Category(id: -1, name: '');
 
-/// What an entry IS: a plain wallet move, a debt with a person, or the user's
-/// own money kept with a person (custody/أمانة).
-enum _EntryKind { wallet, debt, held }
+/// What an entry IS: a plain wallet move, a debt with a person, the user's own
+/// money kept with a person (custody/أمانة), or a due — a debt for money that
+/// never passed through the wallet.
+enum _EntryKind { wallet, debt, held, dues }
 
 /// The three custody actions (direction control for [_EntryKind.held]).
 enum _HoldAction { keep, takeBack, paidOut }
@@ -124,9 +125,14 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
   ///   debt:   Give → lend    · Take → borrow
   ///   held:   keep → hold_deposit · take back → hold_withdraw ·
   ///           he paid out → hold_spend
+  ///   dues:   owed to me → due_to_me · owed by me → due_from_me
+  ///
+  /// The first direction slot (`_isGive`) always means "the balance ends up in
+  /// my favour" — lend and due_to_me sit in the same slot.
   TxType get _type => switch (_kind) {
         _EntryKind.wallet => _isGive ? TxType.expense : TxType.receipt,
         _EntryKind.debt => _isGive ? TxType.lend : TxType.borrow,
+        _EntryKind.dues => _isGive ? TxType.dueToMe : TxType.dueFromMe,
         _EntryKind.held => switch (_holdAction) {
             _HoldAction.keep => TxType.holdDeposit,
             _HoldAction.takeBack => TxType.holdWithdraw,
@@ -145,12 +151,19 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
     // Seed kind + direction from the existing entry (or a sensible default:
     // an account starts as a loan, a general entry as a receipt).
     final base = e?.type ?? (_hasPresetLedger ? TxType.lend : TxType.receipt);
+    // Dues are checked before debts: they carry a debt sign too, so the plain
+    // `isDebtType` branch would swallow them.
     _kind = base.isHoldType
         ? _EntryKind.held
-        : base.isDebtType
-            ? _EntryKind.debt
-            : _EntryKind.wallet;
-    _isGive = base.cashSign < 0; // cash leaving my wallet ⇒ Give
+        : base.isDueType
+            ? _EntryKind.dues
+            : base.isDebtType
+                ? _EntryKind.debt
+                : _EntryKind.wallet;
+    // First slot = the balance ends up in my favour. For money-moving types
+    // that is cash leaving my wallet (Give); a due moves no cash, so it goes by
+    // the debt direction instead.
+    _isGive = base.isDueType ? base.debtSign > 0 : base.cashSign < 0;
     _holdAction = switch (base) {
       TxType.holdWithdraw => _HoldAction.takeBack,
       TxType.holdSpend => _HoldAction.paidOut,
@@ -403,6 +416,13 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
                           ? (_) => setState(() => _kind = _EntryKind.held)
                           : null,
                     ),
+                    ChoiceChip(
+                      label: Text(context.tr(TranslationKeys.kindDues)),
+                      selected: _kind == _EntryKind.dues,
+                      onSelected: (_hasPresetLedger || _isGeneralAdd)
+                          ? (_) => setState(() => _kind = _EntryKind.dues)
+                          : null,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -434,16 +454,31 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
                   SizedBox(
                     width: double.infinity,
                     child: SegmentedButton<bool>(
+                      // Same two slots throughout: the first is always the one
+                      // that puts the balance in my favour (lend / owed to me).
+                      // Dues get their own wording — nothing is given or taken.
                       segments: [
                         ButtonSegment(
                           value: true,
                           icon: const Icon(Icons.north_east),
-                          label: Text(context.tr(TranslationKeys.give)),
+                          label: Text(
+                            context.tr(
+                              _kind == _EntryKind.dues
+                                  ? TranslationKeys.dueToMe
+                                  : TranslationKeys.give,
+                            ),
+                          ),
                         ),
                         ButtonSegment(
                           value: false,
                           icon: const Icon(Icons.south_west),
-                          label: Text(context.tr(TranslationKeys.take)),
+                          label: Text(
+                            context.tr(
+                              _kind == _EntryKind.dues
+                                  ? TranslationKeys.dueFromMe
+                                  : TranslationKeys.take,
+                            ),
+                          ),
                         ),
                       ],
                       selected: {_isGive},
