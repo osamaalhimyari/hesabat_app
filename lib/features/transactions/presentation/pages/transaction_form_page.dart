@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '/core/constants/currencies.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
+import '/core/statements/statement_scope.dart';
 import '/core/UseCase/usecase.dart';
 import '/core/utils/money_formatter.dart';
 import '/features/auth/presentation/bloc/auth/auth_cubit.dart';
@@ -170,6 +171,10 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
       _ => _HoldAction.keep,
     };
     _date = e?.occurredAt ?? DateTime.now();
+    // A year closed "as of today" locks today too: a new entry then starts on
+    // the first open day instead of being refused on save.
+    final open = StatementScope.I.currentStart;
+    if (e == null && open != null && _date.isBefore(open)) _date = open;
     _amount = TextEditingController(text: e?.amountDisplay ?? '');
     _note = TextEditingController(text: e?.note ?? '');
     _categoryId = e?.categoryId;
@@ -191,11 +196,18 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
     super.dispose();
   }
 
+  DateTime _earliestDate() {
+    final open = StatementScope.I.currentStart ?? DateTime(2000);
+    return _date.isBefore(open) ? _date : open;
+  }
+
   Future<void> _pickDate() async {
     final picked = await showDatePicker(
       context: context,
       initialDate: _date,
-      firstDate: DateTime(2000),
+      // Dates inside an archived year are locked, so do not offer them (an
+      // entry already dated there keeps its own date selectable).
+      firstDate: _earliestDate(),
       lastDate: DateTime(2100),
     );
     if (picked != null) setState(() => _date = picked);

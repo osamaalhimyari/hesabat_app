@@ -6,6 +6,8 @@ import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
 import '/features/dashboard/presentation/bloc/dashboard_cubit.dart';
 import '/features/dashboard/presentation/widgets/dashboard_header.dart';
+import '/features/statements/presentation/bloc/statements_cubit.dart';
+import '/features/statements/presentation/widgets/year_switcher.dart';
 import '/injections/injection.dart';
 import '/routes/routes_names.dart';
 import '../bloc/contacts_list/contacts_list_cubit.dart';
@@ -20,7 +22,13 @@ class ContactsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
-        BlocProvider<ContactsListCubit>(create: (_) => sl<ContactsListCubit>()..load()),
+        BlocProvider<ContactsListCubit>(
+          create: (_) {
+            // Which years exist (drives the year switcher in the app bar).
+            sl<StatementsCubit>().load();
+            return sl<ContactsListCubit>()..load();
+          },
+        ),
         BlocProvider<DashboardCubit>(create: (_) => sl<DashboardCubit>()..load()),
       ],
       child: const _ContactsView(),
@@ -40,10 +48,20 @@ class _ContactsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Every figure on Home depends on the year on screen — reload on a switch.
+    return BlocListener<StatementsCubit, StatementsState>(
+      listenWhen: (p, c) => p.selection != c.selection || p.currentStart != c.currentStart,
+      listener: (context, _) => _refreshAll(context),
+      child: _scaffold(context),
+    );
+  }
+
+  Widget _scaffold(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text(context.tr(TranslationKeys.contactsTitle)),
         actions: [
+          const YearSwitcherButton(),
           IconButton(
             tooltip: context.tr(TranslationKeys.settings),
             icon: const Icon(Icons.settings_outlined),
@@ -63,6 +81,7 @@ class _ContactsView extends StatelessWidget {
         onRefresh: () => _refreshAll(context),
         child: Column(
           children: [
+            const ArchivedYearBanner(),
             const DashboardHeader(),
             const Divider(height: 1),
             Expanded(

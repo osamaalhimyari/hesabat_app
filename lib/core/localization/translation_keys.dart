@@ -180,6 +180,33 @@ class TranslationKeys {
   static const noDeviceContacts = 'no_device_contacts';
   static const manualAddInstead = 'manual_add_instead';
 
+  // Contact edit/delete + yearly statements
+  static const editContact = 'edit_contact';
+  static const deleteContact = 'delete_contact';
+  static const deleteContactConfirm = 'delete_contact_confirm';
+  static const contactHasEntries = 'contact_has_entries';
+  static const deleteEverything = 'delete_everything';
+  static const years = 'years';
+  static const currentYear = 'current_year';
+  static const allYears = 'all_years';
+  static const allYearsNote = 'all_years_note';
+  static const startNewYear = 'start_new_year';
+  static const startNewYearNote = 'start_new_year_note';
+  static const yearName = 'year_name';
+  static const yearLastDay = 'year_last_day';
+  static const archiveYear = 'archive_year';
+  static const yearClosed = 'year_closed';
+  static const reopenYear = 'reopen_year';
+  static const reopenYearConfirm = 'reopen_year_confirm';
+  static const archivedYearViewOnly = 'archived_year_view_only';
+  static const backToCurrentYear = 'back_to_current_year';
+  static const previousBalance = 'previous_balance';
+  static const periodClosed = 'period_closed';
+  static const statementEmpty = 'statement_empty';
+  static const statementOverlap = 'statement_overlap';
+  static const notLatestStatement = 'not_latest_statement';
+  static const invalidDate = 'invalid_date';
+
   // Errors
   static const errorUnknown = 'error_unknown';
   static const errorTimeout = 'error_timeout';

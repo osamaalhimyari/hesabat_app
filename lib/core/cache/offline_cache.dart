@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '/core/statements/statement_scope.dart';
 import '/logic/storage/key_value_storage.dart';
 import 'cache_scope.dart';
 
@@ -64,12 +65,16 @@ class OfflineCache {
 class OfflineCacheKeys {
   OfflineCacheKeys._();
 
+  /// Year-dependent keys carry the selected statement, so looking at an
+  /// archived year never overwrites the current year's offline copy.
+  static String get _year => StatementScope.I.cacheSuffix;
+
   static String contactDetail(int contactId, String? currency) =>
       'contact_detail.$contactId.${currency ?? '_default'}';
 
-  static String ledgerTransactions(int ledgerId) => 'ledger_tx.$ledgerId';
+  static String ledgerTransactions(int ledgerId) => 'ledger_tx.$ledgerId$_year';
 
-  static String contactSummary(int contactId) => 'summary.$contactId';
+  static String contactSummary(int contactId) => 'summary.$contactId$_year';
 
   static const categories = 'categories';
 }

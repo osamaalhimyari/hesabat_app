@@ -1,12 +1,14 @@
 import '/core/config/endpoints.dart';
 import '/core/errors/exceptions.dart';
 import '/core/network/api_client.dart';
+import '/core/statements/statement_scope.dart';
+import '../../domain/entities/ledger_entries.dart';
 import '../../domain/entities/transaction.dart';
 import '../../domain/entities/transaction_type.dart';
 import '../models/transaction_model.dart';
 
 abstract class TransactionsRemoteDataSource {
-  Future<List<Transaction>> fetchByLedger(int ledgerId);
+  Future<LedgerEntries> fetchByLedger(int ledgerId);
   Future<List<Transaction>> fetchFeed({int page});
   Future<Transaction> create({
     required int ledgerId,
@@ -47,21 +49,33 @@ class TransactionsRemoteDataSourceImpl implements TransactionsRemoteDataSource {
   final ApiClient _client;
 
   @override
-  Future<List<Transaction>> fetchByLedger(int ledgerId) async {
-    final res = await _client.get(Endpoints.ledgerTransactions(ledgerId));
+  Future<LedgerEntries> fetchByLedger(int ledgerId) async {
+    final res = await _client.get(
+      Endpoints.ledgerTransactions(ledgerId),
+      queryParameters: StatementScope.I.query,
+    );
     if (!res.success) throw ServerException(res.message ?? 'error_request_failed', serverMessage: res.message);
     final data = res.data;
     final list = data is Map<String, dynamic> ? data['transactions'] : data;
-    if (list is! List) return const [];
-    return list
-        .whereType<Map>()
-        .map((m) => TransactionModel.fromJson(Map<String, dynamic>.from(m)))
-        .toList(growable: false);
+    // `opening` is absent on servers that predate yearly statements → 0.
+    final opening = data is Map<String, dynamic> ? data['opening'] : null;
+    return LedgerEntries(
+      transactions: list is List
+          ? list
+              .whereType<Map>()
+              .map((m) => TransactionModel.fromJson(Map<String, dynamic>.from(m)))
+              .toList(growable: false)
+          : const [],
+      openingMinor: opening is Map ? (opening['balanceMinor'] as num?)?.toInt() ?? 0 : 0,
+    );
   }
 
   @override
   Future<List<Transaction>> fetchFeed({int page = 1}) async {
-    final res = await _client.get(Endpoints.transactions, queryParameters: {'page': page});
+    final res = await _client.get(
+      Endpoints.transactions,
+      queryParameters: {'page': page, ...StatementScope.I.query},
+    );
     if (!res.success) throw ServerException(res.message ?? 'error_request_failed', serverMessage: res.message);
     final data = res.data;
     final list = data is Map<String, dynamic> ? data['transactions'] : data;

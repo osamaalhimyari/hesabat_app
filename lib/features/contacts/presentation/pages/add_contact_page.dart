@@ -6,23 +6,30 @@ import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
 import '/injections/injection.dart';
 import '/routes/routes_names.dart';
+import '../../domain/entities/contact.dart';
 import '../bloc/contact_form/contact_form_cubit.dart';
 import '../bloc/contact_form/contact_form_state.dart';
 
+/// Add a contact, or — when [existing] is given — edit its name and phone.
+/// Pops with the saved [Contact].
 class AddContactPage extends StatelessWidget {
-  const AddContactPage({super.key});
+  const AddContactPage({super.key, this.existing});
+
+  final Contact? existing;
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider<ContactFormCubit>(
       create: (_) => sl<ContactFormCubit>(),
-      child: const _AddContactView(),
+      child: _AddContactView(existing: existing),
     );
   }
 }
 
 class _AddContactView extends StatefulWidget {
-  const _AddContactView();
+  const _AddContactView({this.existing});
+
+  final Contact? existing;
 
   @override
   State<_AddContactView> createState() => _AddContactViewState();
@@ -30,8 +37,10 @@ class _AddContactView extends StatefulWidget {
 
 class _AddContactViewState extends State<_AddContactView> {
   final _formKey = GlobalKey<FormState>();
-  final _name = TextEditingController();
-  final _phone = TextEditingController();
+  late final _name = TextEditingController(text: widget.existing?.name ?? '');
+  late final _phone = TextEditingController(text: widget.existing?.phone ?? '');
+
+  bool get _isEdit => widget.existing != null;
 
   @override
   void dispose() {
@@ -44,6 +53,7 @@ class _AddContactViewState extends State<_AddContactView> {
     FocusScope.of(context).unfocus();
     if (_formKey.currentState?.validate() ?? false) {
       context.read<ContactFormCubit>().submit(
+        id: widget.existing?.id,
         name: _name.text.trim(),
         phone: _phone.text.trim().isEmpty ? null : _phone.text.trim(),
       );
@@ -53,13 +63,15 @@ class _AddContactViewState extends State<_AddContactView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(context.tr(TranslationKeys.addContact))),
+      appBar: AppBar(
+        title: Text(context.tr(_isEdit ? TranslationKeys.editContact : TranslationKeys.addContact)),
+      ),
       body: SafeArea(
         child: BlocConsumer<ContactFormCubit, ContactFormState>(
           listenWhen: (p, c) => p.status != c.status,
           listener: (context, state) {
             if (state.status == ContactFormStatus.success) {
-              context.pop();
+              context.pop(state.saved);
             } else if (state.status == ContactFormStatus.failure) {
               context.showSnack(context.tr(state.errorKey ?? TranslationKeys.errorUnknown));
             }
@@ -71,16 +83,19 @@ class _AddContactViewState extends State<_AddContactView> {
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 children: [
                   const SizedBox(height: 8),
-                  Card(
-                    margin: EdgeInsets.zero,
-                    child: ListTile(
-                      leading: const Icon(Icons.contacts_outlined),
-                      title: Text(context.tr(TranslationKeys.importFromPhone)),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => context.pushNamed(RoutesNames.importContacts),
+                  // Importing only makes sense when adding someone new.
+                  if (!_isEdit) ...[
+                    Card(
+                      margin: EdgeInsets.zero,
+                      child: ListTile(
+                        leading: const Icon(Icons.contacts_outlined),
+                        title: Text(context.tr(TranslationKeys.importFromPhone)),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.pushNamed(RoutesNames.importContacts),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
+                    const SizedBox(height: 16),
+                  ],
                   TextFormField(
                     controller: _name,
                     textInputAction: TextInputAction.next,

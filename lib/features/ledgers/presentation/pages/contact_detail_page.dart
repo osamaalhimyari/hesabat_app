@@ -7,8 +7,13 @@ import '/core/constants/currencies.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
 import '/core/utils/money_formatter.dart';
+import '/features/contacts/domain/entities/contact.dart';
+import '/features/contacts/domain/usecases/delete_contact_usecase.dart';
+import '/features/contacts/domain/usecases/get_contact_usecase.dart';
 import '/features/dashboard/presentation/widgets/segment_donut.dart';
 import '/features/summary/presentation/bloc/summary_cubit.dart';
+import '/features/statements/presentation/bloc/statements_cubit.dart';
+import '/features/statements/presentation/widgets/year_switcher.dart';
 import '/features/summary/presentation/bloc/summary_state.dart';
 import '/features/transactions/domain/entities/transaction.dart';
 import '/features/transactions/presentation/bloc/transactions/transactions_cubit.dart';
@@ -26,11 +31,14 @@ class ContactDetailPage extends StatelessWidget {
   const ContactDetailPage({
     super.key,
     required this.contactId,
-    this.contactName,
+    this.contact,
   });
 
   final int contactId;
-  final String? contactName;
+
+  /// The contact when the caller already has it (the Home list); otherwise it
+  /// is fetched by id (e.g. when opened from the transactions feed).
+  final Contact? contact;
 
   @override
   Widget build(BuildContext context) {
@@ -44,16 +52,16 @@ class ContactDetailPage extends StatelessWidget {
         ),
         BlocProvider<TransactionsCubit>(create: (_) => sl<TransactionsCubit>()),
       ],
-      child: _ContactDetailView(contactId: contactId, name: contactName ?? ''),
+      child: _ContactDetailView(contactId: contactId, contact: contact),
     );
   }
 }
 
 class _ContactDetailView extends StatefulWidget {
-  const _ContactDetailView({required this.contactId, required this.name});
+  const _ContactDetailView({required this.contactId, this.contact});
 
   final int contactId;
-  final String name;
+  final Contact? contact;
 
   @override
   State<_ContactDetailView> createState() => _ContactDetailViewState();
@@ -62,12 +70,95 @@ class _ContactDetailView extends StatefulWidget {
 class _ContactDetailViewState extends State<_ContactDetailView>
     with SingleTickerProviderStateMixin {
   late final TabController _tab;
+  Contact? _contact;
 
   @override
   void initState() {
     super.initState();
     _tab = TabController(length: 2, vsync: this)
       ..addListener(() => setState(() {}));
+    _contact = widget.contact;
+    if (_contact == null) _loadContact();
+    // On a repeat visit the ledger comes from the offline cache before the
+    // listener below is attached, so it never sees a "ledger changed" event
+    // and the table stayed empty. Load its entries here in that case.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final id = context.read<ContactDetailCubit>().state.currentLedger?.id;
+      if (id != null) context.read<TransactionsCubit>().load(id);
+    });
+  }
+
+  Future<void> _loadContact() async {
+    final res = await sl<GetContactUseCase>()(widget.contactId);
+    if (!mounted) return;
+    res.fold((_) {}, (c) => setState(() => _contact = c));
+  }
+
+  Future<void> _editContact() async {
+    final contact = _contact;
+    if (contact == null) return;
+    final saved = await context.pushNamed(
+      RoutesNames.editContact,
+      pathParameters: {'contactId': '${widget.contactId}'},
+      extra: contact,
+    );
+    if (saved is Contact && mounted) setState(() => _contact = saved);
+  }
+
+  /// Delete the contact. A contact with entries is refused by the server the
+  /// first time; the user then gets a second, explicit warning before the
+  /// entries are deleted along with it.
+  Future<void> _deleteContact() async {
+    final first = await _confirm(
+      message: TranslationKeys.deleteContactConfirm,
+      action: TranslationKeys.delete,
+    );
+    if (!first || !mounted) return;
+
+    final delete = sl<DeleteContactUseCase>();
+    var res = await delete(DeleteContactParams(widget.contactId));
+    if (!mounted) return;
+    var error = res.fold((f) => f.message, (_) => null);
+
+    if (error == TranslationKeys.contactHasEntries) {
+      final second = await _confirm(
+        message: TranslationKeys.contactHasEntries,
+        action: TranslationKeys.deleteEverything,
+      );
+      if (!second || !mounted) return;
+      res = await delete(DeleteContactParams(widget.contactId, force: true));
+      if (!mounted) return;
+      error = res.fold((f) => f.message, (_) => null);
+    }
+
+    if (error != null) {
+      context.showSnack(context.tr(error));
+    } else {
+      context.pop();
+    }
+  }
+
+  Future<bool> _confirm({required String message, required String action}) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dctx) => AlertDialog(
+        title: Text(_contact?.name ?? dctx.tr(TranslationKeys.deleteContact)),
+        content: Text(dctx.tr(message)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dctx, false),
+            child: Text(dctx.tr(TranslationKeys.cancel)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dctx, true),
+            style: TextButton.styleFrom(foregroundColor: dctx.colors.error),
+            child: Text(dctx.tr(action)),
+          ),
+        ],
+      ),
+    );
+    return ok ?? false;
   }
 
   @override
@@ -211,21 +302,34 @@ class _ContactDetailViewState extends State<_ContactDetailView>
   Widget build(BuildContext context) {
     final detail = context.watch<ContactDetailCubit>().state;
     final currentLedger = detail.currentLedger;
+    // An archived year is view-only: no adding, editing or deleting entries.
+    final readOnly = context.watch<StatementsCubit>().state.isArchived;
+    final name = _contact?.name ?? '';
 
-    return BlocListener<ContactDetailCubit, ContactDetailState>(
-      // Load the current ledger's transactions whenever the active ledger changes.
-      listenWhen: (p, c) => p.currentLedger?.id != c.currentLedger?.id,
-      listener: (context, state) {
-        final id = state.currentLedger?.id;
-        if (id != null) context.read<TransactionsCubit>().load(id);
-      },
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<ContactDetailCubit, ContactDetailState>(
+          // Load the current ledger's transactions whenever the active ledger changes.
+          listenWhen: (p, c) => p.currentLedger?.id != c.currentLedger?.id,
+          listener: (context, state) {
+            final id = state.currentLedger?.id;
+            if (id != null) context.read<TransactionsCubit>().load(id);
+          },
+        ),
+        BlocListener<ContactDetailCubit, ContactDetailState>(
+          // Surface a refused archive / start-new (e.g. money still held).
+          listenWhen: (p, c) => c.errorKey != null && p.errorKey != c.errorKey && !c.actionBusy,
+          listener: (context, state) => context.showSnack(context.tr(state.errorKey!)),
+        ),
+        BlocListener<StatementsCubit, StatementsState>(
+          // The year on screen changed (the banner's "Current year") → reload.
+          listenWhen: (p, c) => p.selection != c.selection || p.currentStart != c.currentStart,
+          listener: (context, _) => _refreshAll(),
+        ),
+      ],
       child: Scaffold(
         appBar: AppBar(
-          title: Text(
-            widget.name.isEmpty
-                ? context.tr(TranslationKeys.contactsTitle)
-                : widget.name,
-          ),
+          title: Text(name.isEmpty ? context.tr(TranslationKeys.contactsTitle) : name),
           actions: [
             if (detail.actionBusy)
               const Padding(
@@ -240,10 +344,25 @@ class _ContactDetailViewState extends State<_ContactDetailView>
               PopupMenuButton<String>(
                 tooltip: context.tr(TranslationKeys.ledgerActions),
                 onSelected: (v) {
+                  if (v == 'edit') _editContact();
+                  if (v == 'delete') _deleteContact();
                   if (v == 'archive') _archiveCurrent();
                   if (v == 'new') _startNew();
                 },
                 itemBuilder: (menuCtx) => [
+                  PopupMenuItem(
+                    value: 'edit',
+                    enabled: _contact != null,
+                    child: Text(menuCtx.tr(TranslationKeys.editContact)),
+                  ),
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Text(
+                      menuCtx.tr(TranslationKeys.deleteContact),
+                      style: TextStyle(color: menuCtx.colors.error),
+                    ),
+                  ),
+                  const PopupMenuDivider(),
                   PopupMenuItem(
                     value: 'archive',
                     child: Text(menuCtx.tr(TranslationKeys.archiveLedger)),
@@ -256,7 +375,7 @@ class _ContactDetailViewState extends State<_ContactDetailView>
               ),
           ],
         ),
-        floatingActionButton: (_tab.index == 0 && currentLedger != null)
+        floatingActionButton: (_tab.index == 0 && currentLedger != null && !readOnly)
             ? FloatingActionButton(
                 onPressed: () => _openAddTransaction(
                   currentLedger.id,
@@ -265,12 +384,12 @@ class _ContactDetailViewState extends State<_ContactDetailView>
                 child: const Icon(Icons.add),
               )
             : null,
-        body: _body(detail),
+        body: _body(detail, readOnly),
       ),
     );
   }
 
-  Widget _body(ContactDetailState detail) {
+  Widget _body(ContactDetailState detail, bool readOnly) {
     if (detail.status == ContactDetailStatus.loading &&
         detail.currentLedger == null) {
       return const Center(child: CircularProgressIndicator());
@@ -295,6 +414,7 @@ class _ContactDetailViewState extends State<_ContactDetailView>
     final currency = detail.selectedCurrency ?? detail.currentLedger?.currency ?? 'USD';
     return Column(
       children: [
+        const ArchivedYearBanner(),
         _currencyBar(currency),
         _Header(currency: currency),
         TabBar(
@@ -308,7 +428,7 @@ class _ContactDetailViewState extends State<_ContactDetailView>
           child: TabBarView(
             controller: _tab,
             children: [
-              _CurrentTab(currency: currency, onRowTap: _onRowTap),
+              _CurrentTab(currency: currency, onRowTap: readOnly ? null : _onRowTap),
               _ArchivedTab(
                 ledgers: detail.archived,
                 onOpen: _openArchivedLedger,
@@ -417,6 +537,14 @@ class _Header extends StatelessWidget {
                 inRing: false,
                 emphasize: true,
               ),
+              // What was carried in from earlier years (only when a year was closed).
+              if (s.openingMinor != 0)
+                DonutRow(
+                  label: context.tr(TranslationKeys.previousBalance),
+                  minor: s.openingMinor,
+                  color: context.colors.onSurfaceVariant,
+                  inRing: false,
+                ),
               // My own money kept with him (custody/أمانة) — a second headline.
               if (s.heldMinor != 0)
                 DonutRow(
@@ -473,10 +601,12 @@ class _Header extends StatelessWidget {
 }
 
 class _CurrentTab extends StatelessWidget {
-  const _CurrentTab({required this.currency, required this.onRowTap});
+  const _CurrentTab({required this.currency, this.onRowTap});
 
   final String currency;
-  final void Function(Transaction tx) onRowTap;
+
+  /// Null while an archived year is on screen (rows are view-only).
+  final void Function(Transaction tx)? onRowTap;
 
   @override
   Widget build(BuildContext context) {
@@ -496,6 +626,7 @@ class _CurrentTab extends StatelessWidget {
         return LedgerTable(
           transactions: state.transactions,
           currency: currency,
+          openingMinor: state.openingMinor,
           onRowTap: onRowTap,
         );
       },

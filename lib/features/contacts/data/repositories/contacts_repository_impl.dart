@@ -25,6 +25,19 @@ class ContactsRepositoryImpl implements ContactsRepository {
       _guard(() => _remote.create(name: name, phone: phone));
 
   @override
+  Future<Either<Failure, Contact>> getContact(int id) => _guard(() => _remote.fetchOne(id));
+
+  @override
+  Future<Either<Failure, Contact>> updateContact({required int id, required String name, String? phone}) =>
+      _guard(() => _remote.update(id: id, name: name, phone: phone));
+
+  @override
+  Future<Either<Failure, Unit>> deleteContact(int id, {bool force = false}) => _guard(() async {
+    await _remote.delete(id, force: force);
+    return unit;
+  });
+
+  @override
   Future<Either<Failure, ImportResult>> importContacts(List<DeviceContact> contacts) => _guard(() async {
     var imported = 0;
     var skipped = 0;
@@ -49,6 +62,10 @@ class ContactsRepositoryImpl implements ContactsRepository {
   }
 
   Failure _map(ServerException e) {
+    // The contact still has entries — the UI asks again before forcing.
+    if (e.serverMessage == 'contact_has_entries') {
+      return const ValidationFailure(TranslationKeys.contactHasEntries);
+    }
     if (e.statusCode == 401) return const UnauthorizedFailure(TranslationKeys.unauthorized);
     if (e.statusCode == 404) return const NotFoundFailure(TranslationKeys.errorNotFound);
     if (e.statusCode == 422) return const ValidationFailure(TranslationKeys.validationFailed);

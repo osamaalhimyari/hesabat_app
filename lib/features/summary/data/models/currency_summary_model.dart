@@ -22,6 +22,8 @@ class CurrencySummaryModel {
       netMinor: _minor(net),
       // `held` is absent from responses older than the custody feature → 0.
       heldMinor: _minor(json['held']),
+      // Balance carried in from earlier years; absent on older servers → 0.
+      openingMinor: _minor(json['opening']),
       direction: net['direction']?.toString() ?? 'settled',
     );
   }

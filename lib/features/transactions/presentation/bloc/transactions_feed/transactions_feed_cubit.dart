@@ -1,6 +1,7 @@
 import 'package:hydrated_bloc/hydrated_bloc.dart';
 
 import '/core/cache/cache_scope.dart';
+import '/core/statements/statement_scope.dart';
 import '/core/UseCase/usecase.dart';
 import '../../../domain/entities/transaction.dart';
 import '../../../domain/usecases/delete_transaction_usecase.dart';
@@ -60,6 +61,8 @@ class TransactionsFeedCubit extends HydratedCubit<TransactionsFeedState> {
   @override
   Map<String, dynamic>? toJson(TransactionsFeedState state) {
     if (state.status != FeedStatus.success) return null;
+    // The cached copy is the current year's; an archived view must not replace it.
+    if (!StatementScope.I.isCurrent) return null;
     return CacheScope.stamp({'transactions': state.transactions.map((t) => t.toJson()).toList()});
   }
 }

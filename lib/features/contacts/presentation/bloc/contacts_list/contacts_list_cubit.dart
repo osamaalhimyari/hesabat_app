@@ -1,6 +1,7 @@
 import 'package:hydrated_bloc/hydrated_bloc.dart';
 
 import '/core/cache/cache_scope.dart';
+import '/core/statements/statement_scope.dart';
 import '../../../domain/entities/contact.dart';
 import '../../../domain/usecases/get_contacts_usecase.dart';
 import 'contacts_list_state.dart';
@@ -54,6 +55,8 @@ class ContactsListCubit extends HydratedCubit<ContactsListState> {
     // Only cache a genuinely loaded list (skip loading/failure snapshots), and
     // only the unfiltered view so a stale search query isn't restored.
     if (state.status != ContactsListStatus.success || state.query.isNotEmpty) return null;
+    // The cached copy is the current year's; an archived view must not replace it.
+    if (!StatementScope.I.isCurrent) return null;
     return CacheScope.stamp({'contacts': state.contacts.map((c) => c.toJson()).toList()});
   }
 }

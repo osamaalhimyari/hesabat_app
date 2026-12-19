@@ -30,7 +30,11 @@ class LedgerViewPage extends StatelessWidget {
             if (state.status == TransactionsStatus.failure && state.transactions.isEmpty) {
               return Center(child: Text(context.tr(state.errorKey ?? TranslationKeys.errorUnknown)));
             }
-            return LedgerTable(transactions: state.transactions, currency: currency);
+            return LedgerTable(
+              transactions: state.transactions,
+              currency: currency,
+              openingMinor: state.openingMinor,
+            );
           },
         ),
       ),

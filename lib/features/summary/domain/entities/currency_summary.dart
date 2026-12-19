@@ -19,6 +19,9 @@ class CurrencySummary extends Equatable {
   /// "My money with him" (custody/أمانة) for this currency.
   final int heldMinor;
 
+  /// The part of [netMinor] carried in from earlier years (0 for all time).
+  final int openingMinor;
+
   /// 'owed_to_user' | 'owed_by_user' | 'settled'
   final String direction;
 
@@ -34,6 +37,7 @@ class CurrencySummary extends Equatable {
     this.dueFromMeMinor = 0,
     required this.netMinor,
     this.heldMinor = 0,
+    this.openingMinor = 0,
     required this.direction,
   });
 
@@ -46,7 +50,8 @@ class CurrencySummary extends Equatable {
       repaymentMadeMinor == 0 &&
       dueToMeMinor == 0 &&
       dueFromMeMinor == 0 &&
-      heldMinor == 0;
+      heldMinor == 0 &&
+      netMinor == 0;
 
   /// Total money actually received by the user (gifts/revenue only).
   /// Excludes borrows and repayments — those are pure debt mechanics.
@@ -68,6 +73,7 @@ class CurrencySummary extends Equatable {
     'dueFromMeMinor': dueFromMeMinor,
     'netMinor': netMinor,
     'heldMinor': heldMinor,
+    'openingMinor': openingMinor,
     'direction': direction,
   };
 
@@ -84,6 +90,7 @@ class CurrencySummary extends Equatable {
     dueFromMeMinor: (j['dueFromMeMinor'] as num?)?.toInt() ?? 0,
     netMinor: (j['netMinor'] as num?)?.toInt() ?? 0,
     heldMinor: (j['heldMinor'] as num?)?.toInt() ?? 0,
+    openingMinor: (j['openingMinor'] as num?)?.toInt() ?? 0,
     direction: j['direction']?.toString() ?? 'settled',
   );
 
@@ -100,6 +107,7 @@ class CurrencySummary extends Equatable {
     dueFromMeMinor,
     netMinor,
     heldMinor,
+    openingMinor,
     direction,
   ];
 }

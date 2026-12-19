@@ -1,6 +1,7 @@
 import 'package:hydrated_bloc/hydrated_bloc.dart';
 
 import '/core/cache/cache_scope.dart';
+import '/core/statements/statement_scope.dart';
 import '/core/UseCase/usecase.dart';
 import '../../domain/entities/overview.dart';
 import '../../domain/usecases/get_overview_usecase.dart';
@@ -39,6 +40,8 @@ class DashboardCubit extends HydratedCubit<DashboardState> {
   @override
   Map<String, dynamic>? toJson(DashboardState state) {
     final o = state.overview;
-    return o == null ? null : CacheScope.stamp({'overview': o.toJson()});
+    // The cached copy is the current year's; an archived view must not replace it.
+    if (o == null || !StatementScope.I.isCurrent) return null;
+    return CacheScope.stamp({'overview': o.toJson()});
   }
 }

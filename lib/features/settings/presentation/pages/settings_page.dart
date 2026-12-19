@@ -7,6 +7,8 @@ import '/core/localization/translation_keys.dart';
 import '/features/auth/presentation/bloc/auth/auth_cubit.dart';
 import '/features/categories/presentation/bloc/categories_cubit.dart';
 import '/features/categories/presentation/bloc/categories_state.dart';
+import '/features/statements/presentation/bloc/statements_cubit.dart';
+import '/features/statements/presentation/widgets/years_section.dart';
 import '/injections/injection.dart';
 import '/logic/localization/locale_cubit.dart';
 import '/logic/theme/theme_cubit.dart';
@@ -22,7 +24,11 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider<SettingsCubit>(
-      create: (_) => sl<SettingsCubit>(),
+      // Also refresh the archived years listed in the Years section.
+      create: (_) {
+        sl<StatementsCubit>().load();
+        return sl<SettingsCubit>();
+      },
       child: const _SettingsView(),
     );
   }
@@ -53,6 +59,9 @@ class _SettingsView extends StatelessWidget {
               Divider(height: 24),
               _SectionHeader(TranslationKeys.categories),
               _CategoriesSection(),
+              Divider(height: 24),
+              _SectionHeader(TranslationKeys.years),
+              YearsSection(),
               Divider(height: 24),
               _SectionHeader(TranslationKeys.account),
               _AccountTiles(),

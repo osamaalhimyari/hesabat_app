@@ -10,6 +10,8 @@ import '/features/dashboard/presentation/bloc/dashboard_cubit.dart';
 import '/features/dashboard/presentation/bloc/dashboard_state.dart';
 import '/features/dashboard/presentation/widgets/overview_dialog.dart';
 import '/features/dashboard/presentation/widgets/overview_pager.dart';
+import '/features/statements/presentation/bloc/statements_cubit.dart';
+import '/features/statements/presentation/widgets/year_switcher.dart';
 import '/injections/injection.dart';
 import '/routes/routes_names.dart';
 import '../../domain/entities/transaction.dart';
@@ -55,28 +57,33 @@ class _AllTransactionsViewState extends State<_AllTransactionsView> {
   /// Row tap → a sheet to edit or delete the entry (works for both personal and
   /// account/debt entries), plus a shortcut to open the person's account.
   void _openRow(Transaction tx) {
+    // An archived year is view-only; the account shortcut is all that is left.
+    final readOnly = context.read<StatementsCubit>().state.isArchived;
+    if (readOnly && tx.contactId == null) return;
     showModalBottomSheet<void>(
       context: context,
       builder: (sheetCtx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: Text(sheetCtx.tr(TranslationKeys.editTransaction)),
-              onTap: () {
-                Navigator.pop(sheetCtx);
-                _editRow(tx);
-              },
-            ),
-            ListTile(
-              leading: Icon(Icons.delete_outline, color: sheetCtx.colors.error),
-              title: Text(sheetCtx.tr(TranslationKeys.delete)),
-              onTap: () {
-                Navigator.pop(sheetCtx);
-                _confirmDelete(tx);
-              },
-            ),
+            if (!readOnly) ...[
+              ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: Text(sheetCtx.tr(TranslationKeys.editTransaction)),
+                onTap: () {
+                  Navigator.pop(sheetCtx);
+                  _editRow(tx);
+                },
+              ),
+              ListTile(
+                leading: Icon(Icons.delete_outline, color: sheetCtx.colors.error),
+                title: Text(sheetCtx.tr(TranslationKeys.delete)),
+                onTap: () {
+                  Navigator.pop(sheetCtx);
+                  _confirmDelete(tx);
+                },
+              ),
+            ],
             if (tx.contactId != null)
               ListTile(
                 leading: const Icon(Icons.account_circle_outlined),
@@ -135,26 +142,41 @@ class _AllTransactionsViewState extends State<_AllTransactionsView> {
     if (ok) {
       await context.read<DashboardCubit>().refresh();
     } else {
-      context.showSnack(context.tr(TranslationKeys.errorUnknown));
+      // e.g. the entry sits in an archived year.
+      final key = context.read<TransactionsFeedCubit>().state.errorKey;
+      context.showSnack(context.tr(key ?? TranslationKeys.errorUnknown));
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final readOnly = context.watch<StatementsCubit>().state.isArchived;
+    return BlocListener<StatementsCubit, StatementsState>(
+      // The year on screen changed (the banner's "Current year") → reload.
+      listenWhen: (p, c) => p.selection != c.selection || p.currentStart != c.currentStart,
+      listener: (context, _) => _refresh(),
+      child: _scaffold(context, readOnly),
+    );
+  }
+
+  Widget _scaffold(BuildContext context, bool readOnly) {
     return Scaffold(
       appBar: AppBar(title: Text(context.tr(TranslationKeys.allTransactions))),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () async {
-          final ok = await context.pushNamed(RoutesNames.globalTransactionForm);
-          if (ok == true && mounted) await _refresh();
-        },
-        icon: const Icon(Icons.add),
-        label: Text(context.tr(TranslationKeys.addEntry)),
-      ),
+      floatingActionButton: readOnly
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () async {
+                final ok = await context.pushNamed(RoutesNames.globalTransactionForm);
+                if (ok == true && mounted) await _refresh();
+              },
+              icon: const Icon(Icons.add),
+              label: Text(context.tr(TranslationKeys.addEntry)),
+            ),
       body: RefreshIndicator(
         onRefresh: _refresh,
         child: Column(
           children: [
+            const ArchivedYearBanner(),
             const _OverviewHeader(),
             const Divider(height: 1),
             Expanded(

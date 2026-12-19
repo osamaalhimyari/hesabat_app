@@ -72,10 +72,17 @@ final router = GoRouter(
           builder: (_, state) {
             final id = int.tryParse(state.pathParameters['contactId'] ?? '') ?? 0;
             final extra = state.extra;
-            final name = extra is Contact ? extra.name : null;
-            return ContactDetailPage(contactId: id, contactName: name);
+            return ContactDetailPage(contactId: id, contact: extra is Contact ? extra : null);
           },
           routes: [
+            GoRoute(
+              name: RoutesNames.editContact,
+              path: 'edit',
+              builder: (_, state) {
+                final extra = state.extra;
+                return AddContactPage(existing: extra is Contact ? extra : null);
+              },
+            ),
             GoRoute(
               name: RoutesNames.ledgerView,
               path: 'ledgers/:ledgerId',

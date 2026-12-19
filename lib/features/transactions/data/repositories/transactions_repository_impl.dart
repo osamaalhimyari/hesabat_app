@@ -3,6 +3,7 @@ import 'package:dartz/dartz.dart';
 import '/core/errors/exceptions.dart';
 import '/core/errors/failures.dart';
 import '/core/localization/translation_keys.dart';
+import '../../domain/entities/ledger_entries.dart';
 import '../../domain/entities/transaction.dart';
 import '../../domain/entities/transaction_type.dart';
 import '../../domain/repositories/transactions_repository.dart';
@@ -13,7 +14,7 @@ class TransactionsRepositoryImpl implements TransactionsRepository {
   final TransactionsRemoteDataSource _remote;
 
   @override
-  Future<Either<Failure, List<Transaction>>> getByLedger(int ledgerId) =>
+  Future<Either<Failure, LedgerEntries>> getByLedger(int ledgerId) =>
       _guard(() => _remote.fetchByLedger(ledgerId));
 
   @override
@@ -101,6 +102,7 @@ class TransactionsRepositoryImpl implements TransactionsRepository {
     'contact_required': TranslationKeys.contactRequired,
     'insufficient_held': TranslationKeys.insufficientHeld,
     'category_not_found': TranslationKeys.errorNotFound,
+    'period_closed': TranslationKeys.periodClosed,
   };
 
   Failure _map(ServerException e) {

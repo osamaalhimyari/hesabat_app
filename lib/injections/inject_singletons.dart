@@ -13,6 +13,7 @@ import '/features/contacts/injections/contacts_injection.dart';
 import '/features/dashboard/injections/dashboard_injection.dart';
 import '/features/ledgers/injections/ledgers_injection.dart';
 import '/features/settings/injections/settings_injection.dart';
+import '/features/statements/injections/statements_injection.dart';
 import '/features/summary/injections/summary_injection.dart';
 import '/features/transactions/injections/transactions_injection.dart';
 import '/logic/auth/session_signal.dart';
@@ -55,4 +56,5 @@ Future<void> injectSingletons(GetIt sl) async {
   await injectSummarySingletons(sl);
   await injectDashboardSingletons(sl);
   await injectSettingsSingletons(sl);
+  await injectStatementsSingletons(sl);
 }

@@ -9,6 +9,9 @@ class RoutesNames {
   static const contacts = 'contacts';
   static const addContact = 'add-contact';
 
+  /// Edit a contact's name/phone (extra carries the [Contact]).
+  static const editContact = 'edit-contact';
+
   /// Import contacts from the device address book.
   static const importContacts = 'import-contacts';
 

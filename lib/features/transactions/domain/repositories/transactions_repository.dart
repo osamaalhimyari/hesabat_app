@@ -1,11 +1,13 @@
 import 'package:dartz/dartz.dart';
 
 import '/core/errors/failures.dart';
+import '../entities/ledger_entries.dart';
 import '../entities/transaction.dart';
 import '../entities/transaction_type.dart';
 
 abstract class TransactionsRepository {
-  Future<Either<Failure, List<Transaction>>> getByLedger(int ledgerId);
+  /// A ledger's rows for the selected year + the balance carried into it.
+  Future<Either<Failure, LedgerEntries>> getByLedger(int ledgerId);
 
   /// Every transaction across all contacts + personal, newest first.
   Future<Either<Failure, List<Transaction>>> getFeed({int page});

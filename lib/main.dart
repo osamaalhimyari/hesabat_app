@@ -12,6 +12,7 @@ import 'core/localization/app_localizations.dart';
 import 'core/services/locale_service.dart';
 import 'core/services/theme_service.dart';
 import 'features/auth/presentation/bloc/auth/auth_cubit.dart';
+import 'features/statements/presentation/bloc/statements_cubit.dart';
 import 'injections/injection.dart';
 import 'logic/localization/locale_cubit.dart';
 import 'logic/localization/locale_state.dart';
@@ -94,6 +95,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
         BlocProvider<LocaleCubit>.value(value: sl<LocaleCubit>()),
         BlocProvider<ThemeCubit>.value(value: sl<ThemeCubit>()),
         BlocProvider<AuthCubit>.value(value: sl<AuthCubit>()),
+        BlocProvider<StatementsCubit>.value(value: sl<StatementsCubit>()),
       ],
       child: BlocBuilder<LocaleCubit, LocaleState>(
         builder: (context, localeState) {

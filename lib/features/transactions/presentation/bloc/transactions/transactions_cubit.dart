@@ -23,13 +23,14 @@ class TransactionsCubit extends Cubit<TransactionsState> {
     // must not show the previous one's rows while the new ones load.
     final isRefresh = _ledgerId == ledgerId;
     _ledgerId = ledgerId;
-    final cached = _cache
-        .readList(OfflineCacheKeys.ledgerTransactions(ledgerId), 'transactions')
-        .map(Transaction.fromJson)
-        .toList();
+    final key = OfflineCacheKeys.ledgerTransactions(ledgerId);
+    final cached = _cache.readList(key, 'transactions').map(Transaction.fromJson).toList();
+    final cachedOpening = (_cache.read(key)?['opening'] as num?)?.toInt() ?? 0;
+    final keepShown = cached.isEmpty && isRefresh;
     emit(TransactionsState(
       status: TransactionsStatus.loading,
-      transactions: cached.isEmpty && isRefresh ? state.transactions : cached,
+      transactions: keepShown ? state.transactions : cached,
+      openingMinor: keepShown ? state.openingMinor : cachedOpening,
     ));
 
     final res = await _get(ledgerId);
@@ -41,14 +42,16 @@ class TransactionsCubit extends Cubit<TransactionsState> {
             : TransactionsStatus.success,
         errorKey: f.message,
       )),
-      (list) async {
+      (entries) async {
         emit(state.copyWith(
           status: TransactionsStatus.success,
-          transactions: list,
+          transactions: entries.transactions,
+          openingMinor: entries.openingMinor,
           clearError: true,
         ));
-        await _cache.write(OfflineCacheKeys.ledgerTransactions(ledgerId), {
-          'transactions': list.map((t) => t.toJson()).toList(),
+        await _cache.write(key, {
+          'transactions': entries.transactions.map((t) => t.toJson()).toList(),
+          'opening': entries.openingMinor,
         });
       },
     );

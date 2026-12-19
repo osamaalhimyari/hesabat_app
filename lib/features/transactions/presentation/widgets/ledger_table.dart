@@ -17,10 +17,15 @@ class LedgerTable extends StatefulWidget {
     super.key,
     required this.transactions,
     required this.currency,
+    this.openingMinor = 0,
     this.onRowTap,
   });
 
   final List<Transaction> transactions;
+
+  /// Balance carried in from earlier years. Shown as a first "Previous
+  /// balance" row and used as the starting point of the running balance.
+  final int openingMinor;
   final String currency;
   final void Function(Transaction tx)? onRowTap;
 
@@ -60,7 +65,10 @@ class _LedgerTableState extends State<LedgerTable> {
     }
 
     // Running balance + totals over the FILTERED view (chronological ascending).
-    var running = 0;
+    // A type/category filter shows a slice, so the carried balance (which is
+    // not of any one type) only applies to the unfiltered statement.
+    final opening = _filter == null ? widget.openingMinor : 0;
+    var running = opening;
     var received = 0;
     var gave = 0;
     final rows = <_RowData>[];
@@ -92,13 +100,19 @@ class _LedgerTableState extends State<LedgerTable> {
         const _HeaderRow(),
         const Divider(height: 1),
         Expanded(
-          child: rows.isEmpty
+          child: rows.isEmpty && opening == 0
               ? _Empty()
               : ListView.separated(
                   padding: EdgeInsets.zero,
-                  itemCount: rows.length,
+                  itemCount: rows.length + (opening != 0 ? 1 : 0),
                   separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: (_, i) => _EntryRow(row: rows[i], currency: currency, onTap: widget.onRowTap),
+                  itemBuilder: (_, i) {
+                    if (opening != 0) {
+                      if (i == 0) return _OpeningRow(balanceMinor: opening, currency: currency);
+                      i -= 1;
+                    }
+                    return _EntryRow(row: rows[i], currency: currency, onTap: widget.onRowTap);
+                  },
                 ),
         ),
         const Divider(height: 1),
@@ -237,6 +251,42 @@ class _EntryRow extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// First row of a yearly statement: the balance carried in from earlier years.
+class _OpeningRow extends StatelessWidget {
+  const _OpeningRow({required this.balanceMinor, required this.currency});
+
+  final int balanceMinor;
+  final String currency;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = balanceMinor > 0 ? context.semantic.success : context.colors.error;
+    return Container(
+      color: context.colors.surfaceContainerHighest.withValues(alpha: 0.5),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 9,
+            child: Text(
+              context.tr(TranslationKeys.previousBalance),
+              style: context.text.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
+          Expanded(
+            flex: 3,
+            child: Text(
+              MoneyFormatter.format(balanceMinor, currency),
+              textAlign: TextAlign.end,
+              style: context.text.bodyMedium?.copyWith(color: color, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
       ),
     );
   }
