@@ -108,6 +108,10 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
   int? _categoryId;
   String? _categoryName;
 
+  /// Whether the "More options" block is open. It starts open only when it
+  /// holds something the user would otherwise not see (see [initState]).
+  bool _moreOpen = false;
+
   /// Cached (hydrated) dashboard overview — used for the soft negative-cash
   /// warning without a network call. Never drives blocking logic.
   DashboardCubit? _dashboard;
@@ -184,6 +188,11 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
         e?.currency ??
         widget.ledgerCurrency ??
         (sl<AuthCubit>().state.user?.defaultCurrency ?? 'USD');
+    // Open "More options" up front when the entry uses something inside it.
+    _moreOpen = _kind == _EntryKind.held ||
+        _kind == _EntryKind.dues ||
+        (_hasPresetLedger && _kind == _EntryKind.wallet) ||
+        _categoryId != null;
     // Hydrated singleton-free instance: reads the last cached overview.
     _dashboard = sl<DashboardCubit>();
   }
@@ -194,6 +203,34 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
     _note.dispose();
     _dashboard?.close();
     super.dispose();
+  }
+
+  /// Label of a direction button. `inMyFavour` is the first slot (lend / owed
+  /// to me / money leaving my wallet).
+  String _directionLabel(bool inMyFavour) => switch (_kind) {
+        _EntryKind.dues => inMyFavour ? TranslationKeys.dueToMe : TranslationKeys.dueFromMe,
+        _EntryKind.debt => inMyFavour ? TranslationKeys.iGaveHim : TranslationKeys.iTookFromHim,
+        _ => inMyFavour ? TranslationKeys.moneyOut : TranslationKeys.moneyIn,
+      };
+
+  Widget _kindChip(_EntryKind kind, String labelKey) {
+    // A personal entry being edited has no person, so it can only stay a
+    // wallet entry (same rule as before).
+    final allowed = kind == _EntryKind.wallet || _hasPresetLedger || _isGeneralAdd;
+    return ChoiceChip(
+      label: Text(context.tr(labelKey)),
+      selected: _kind == kind,
+      onSelected: allowed
+          ? (_) => setState(() {
+                _kind = kind;
+                // "Only my wallet" has no person attached.
+                if (kind == _EntryKind.wallet && _isGeneralAdd) {
+                  _selectedContactId = null;
+                  _selectedContactName = null;
+                }
+              })
+          : null,
+    );
   }
 
   DateTime _earliestDate() {
@@ -270,6 +307,9 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
       setState(() {
         _selectedContactId = picked.id;
         _selectedContactName = picked.name;
+        // Naming a person makes this an entry WITH them — a debt by default
+        // (kept / dues can still be chosen under "More options").
+        if (_kind == _EntryKind.wallet) _kind = _EntryKind.debt;
       });
     }
   }
@@ -403,43 +443,41 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
               padding: const EdgeInsets.symmetric(horizontal: 20),
               children: [
                 const SizedBox(height: 16),
-                // What is this entry? A wallet move, a debt, or money kept with
-                // a person. Debt/Kept need a person, so they're disabled when
-                // editing a personal entry (same predicate as the old toggle).
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    ChoiceChip(
-                      label: Text(context.tr(TranslationKeys.kindWallet)),
-                      selected: _kind == _EntryKind.wallet,
-                      onSelected: (_) => setState(() => _kind = _EntryKind.wallet),
+                // 1) How much — the one thing every entry needs. The currency
+                //    sits inside the field instead of taking its own row.
+                TextFormField(
+                  controller: _amount,
+                  autofocus: !_isEdit,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  style: context.text.headlineSmall,
+                  decoration: InputDecoration(
+                    labelText: context.tr(TranslationKeys.amount),
+                    // In an account the currency is fixed to that ledger.
+                    suffixIcon: TextButton.icon(
+                      onPressed: _hasPresetLedger ? null : _pickCurrency,
+                      iconAlignment: IconAlignment.end,
+                      icon: Icon(
+                        _hasPresetLedger ? Icons.lock_outline : Icons.arrow_drop_down,
+                        size: 18,
+                      ),
+                      label: Text(_currency),
                     ),
-                    ChoiceChip(
-                      label: Text(context.tr(TranslationKeys.kindDebt)),
-                      selected: _kind == _EntryKind.debt,
-                      onSelected: (_hasPresetLedger || _isGeneralAdd)
-                          ? (_) => setState(() => _kind = _EntryKind.debt)
-                          : null,
-                    ),
-                    ChoiceChip(
-                      label: Text(context.tr(TranslationKeys.kindHeld)),
-                      selected: _kind == _EntryKind.held,
-                      onSelected: (_hasPresetLedger || _isGeneralAdd)
-                          ? (_) => setState(() => _kind = _EntryKind.held)
-                          : null,
-                    ),
-                    ChoiceChip(
-                      label: Text(context.tr(TranslationKeys.kindDues)),
-                      selected: _kind == _EntryKind.dues,
-                      onSelected: (_hasPresetLedger || _isGeneralAdd)
-                          ? (_) => setState(() => _kind = _EntryKind.dues)
-                          : null,
-                    ),
-                  ],
+                  ),
+                  validator: (v) {
+                    final value = v?.trim() ?? '';
+                    if (value.isEmpty ||
+                        !_amountRegex.hasMatch(value) ||
+                        double.tryParse(value) == 0) {
+                      return context.tr(TranslationKeys.amountPositive);
+                    }
+                    return null;
+                  },
                 ),
-                const SizedBox(height: 12),
-                // Direction — Give/Take for wallet & debt; the three custody
-                // actions for money kept with him.
+                const SizedBox(height: 16),
+                // 2) Which way — two plain choices (three for money kept with
+                //    him). The wording follows the kind of entry.
                 if (_kind == _EntryKind.held)
                   SizedBox(
                     width: double.infinity,
@@ -468,29 +506,16 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
                     child: SegmentedButton<bool>(
                       // Same two slots throughout: the first is always the one
                       // that puts the balance in my favour (lend / owed to me).
-                      // Dues get their own wording — nothing is given or taken.
                       segments: [
                         ButtonSegment(
                           value: true,
                           icon: const Icon(Icons.north_east),
-                          label: Text(
-                            context.tr(
-                              _kind == _EntryKind.dues
-                                  ? TranslationKeys.dueToMe
-                                  : TranslationKeys.give,
-                            ),
-                          ),
+                          label: Text(context.tr(_directionLabel(true))),
                         ),
                         ButtonSegment(
                           value: false,
                           icon: const Icon(Icons.south_west),
-                          label: Text(
-                            context.tr(
-                              _kind == _EntryKind.dues
-                                  ? TranslationKeys.dueFromMe
-                                  : TranslationKeys.take,
-                            ),
-                          ),
+                          label: Text(context.tr(_directionLabel(false))),
                         ),
                       ],
                       selected: {_isGive},
@@ -498,90 +523,104 @@ class _TransactionFormViewState extends State<_TransactionFormView> {
                     ),
                   ),
                 const SizedBox(height: 12),
-                // Info card explaining exactly what this entry does.
+                // Plain-language line saying exactly what this entry does.
                 _NoteCard(
                   text: context.tr(_type.noteKey),
                   color: txTypeColor(context, _type),
                 ),
-                // In an account (preset ledger) the currency is fixed to that
-                // ledger — switch currencies from the account's currency chips,
-                // not here — so it is shown read-only. Elsewhere it's a picker.
-                const SizedBox(height: 16),
-                InkWell(
-                  onTap: _hasPresetLedger ? null : _pickCurrency,
-                  child: InputDecorator(
-                    decoration: InputDecoration(
-                      labelText: context.tr(TranslationKeys.currency),
-                      suffixIcon: _hasPresetLedger
-                          ? const Icon(Icons.lock_outline, size: 18)
-                          : const Icon(Icons.arrow_drop_down),
-                    ),
-                    child: Text(_currency),
-                  ),
-                ),
-                // A general debt is always with a person — pick who.
-                if (_linksPerson) ...[
-                  const SizedBox(height: 8),
+                // 3) With whom — only in the general form (an account already
+                //    knows its person). Picking someone makes it a debt with
+                //    them; clearing it goes back to "only my wallet".
+                if (_isGeneralAdd) ...[
+                  const SizedBox(height: 12),
                   InkWell(
                     onTap: _pickPerson,
                     child: InputDecorator(
                       decoration: InputDecoration(
-                        labelText: context.tr(TranslationKeys.selectPerson),
-                        suffixIcon: const Icon(Icons.person_outline),
+                        labelText: context.tr(TranslationKeys.personOptional),
+                        suffixIcon: _selectedContactId == null
+                            ? const Icon(Icons.person_outline)
+                            : IconButton(
+                                icon: const Icon(Icons.close),
+                                onPressed: () => setState(() {
+                                  _selectedContactId = null;
+                                  _selectedContactName = null;
+                                  _kind = _EntryKind.wallet;
+                                }),
+                              ),
                       ),
-                      child: Text(_selectedContactName ?? '—'),
+                      child: Text(
+                        _selectedContactName ?? context.tr(TranslationKeys.onlyMe),
+                      ),
                     ),
                   ),
                 ],
                 const SizedBox(height: 12),
-                // Optional category tag (available in every context).
-                InkWell(
-                  onTap: _pickCategory,
-                  child: InputDecorator(
-                    decoration: InputDecoration(
-                      labelText: context.tr(TranslationKeys.category),
-                      suffixIcon: const Icon(Icons.arrow_drop_down),
-                    ),
-                    child: Text(
-                      _categoryName ?? context.tr(TranslationKeys.none),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _amount,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: context.tr(TranslationKeys.amount),
-                  ),
-                  validator: (v) {
-                    final value = v?.trim() ?? '';
-                    if (value.isEmpty ||
-                        !_amountRegex.hasMatch(value) ||
-                        double.tryParse(value) == 0) {
-                      return context.tr(TranslationKeys.amountPositive);
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-                InkWell(
-                  onTap: _pickDate,
-                  child: InputDecorator(
-                    decoration: InputDecoration(
-                      labelText: context.tr(TranslationKeys.date),
-                    ),
-                    child: Text(DateFormat.yMMMd().format(_date)),
-                  ),
-                ),
-                const SizedBox(height: 16),
                 TextFormField(
                   controller: _note,
                   maxLines: 2,
                   decoration: InputDecoration(
                     labelText: context.tr(TranslationKeys.note),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                // 4) Everything else. Closed by default; its subtitle still
+                //    shows the date and category so nothing is hidden blindly.
+                Theme(
+                  data: context.theme.copyWith(dividerColor: Colors.transparent),
+                  child: ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    childrenPadding: const EdgeInsets.only(bottom: 8),
+                    initiallyExpanded: _moreOpen,
+                    onExpansionChanged: (v) => _moreOpen = v,
+                    title: Text(context.tr(TranslationKeys.moreOptions)),
+                    subtitle: Text(
+                      [
+                        DateFormat.yMMMd().format(_date),
+                        ?_categoryName,
+                      ].join(' · '),
+                      style: context.text.bodySmall,
+                    ),
+                    children: [
+                      // Kind of entry. Debt/Kept/Dues need a person, so they
+                      // are disabled when editing a personal entry.
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Wrap(
+                          spacing: 8,
+                          children: [
+                            _kindChip(_EntryKind.wallet, TranslationKeys.kindWallet),
+                            _kindChip(_EntryKind.debt, TranslationKeys.kindDebt),
+                            _kindChip(_EntryKind.held, TranslationKeys.kindHeld),
+                            _kindChip(_EntryKind.dues, TranslationKeys.kindDues),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      InkWell(
+                        onTap: _pickDate,
+                        child: InputDecorator(
+                          decoration: InputDecoration(
+                            labelText: context.tr(TranslationKeys.date),
+                            suffixIcon: const Icon(Icons.calendar_today_outlined, size: 18),
+                          ),
+                          child: Text(DateFormat.yMMMd().format(_date)),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      InkWell(
+                        onTap: _pickCategory,
+                        child: InputDecorator(
+                          decoration: InputDecoration(
+                            labelText: context.tr(TranslationKeys.category),
+                            suffixIcon: const Icon(Icons.arrow_drop_down),
+                          ),
+                          child: Text(
+                            _categoryName ?? context.tr(TranslationKeys.none),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 24),

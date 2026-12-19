@@ -207,6 +207,16 @@ class TranslationKeys {
   static const notLatestStatement = 'not_latest_statement';
   static const invalidDate = 'invalid_date';
 
+  // Simplified entry form + contact screen
+  static const moreOptions = 'more_options';
+  static const personOptional = 'person_optional';
+  static const onlyMe = 'only_me';
+  static const moneyOut = 'money_out';
+  static const moneyIn = 'money_in';
+  static const iGaveHim = 'i_gave_him';
+  static const iTookFromHim = 'i_took_from_him';
+  static const addCurrency = 'add_currency';
+
   // Errors
   static const errorUnknown = 'error_unknown';
   static const errorTimeout = 'error_timeout';

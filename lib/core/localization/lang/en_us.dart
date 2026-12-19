@@ -207,4 +207,13 @@ const Map<String, String> enUs = {
   'statement_overlap': 'That date is already inside an archived year.',
   'not_latest_statement': 'Only the most recent archived year can be reopened.',
   'invalid_date': 'That date is not valid.',
+
+  'more_options': 'More options',
+  'person_optional': 'With a person (optional)',
+  'only_me': 'Only my wallet',
+  'money_out': 'I paid',
+  'money_in': 'I received',
+  'i_gave_him': 'I gave him',
+  'i_took_from_him': 'I took from him',
+  'add_currency': 'Another currency',
 };

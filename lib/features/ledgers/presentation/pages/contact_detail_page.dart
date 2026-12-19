@@ -346,6 +346,7 @@ class _ContactDetailViewState extends State<_ContactDetailView>
                 onSelected: (v) {
                   if (v == 'edit') _editContact();
                   if (v == 'delete') _deleteContact();
+                  if (v == 'currency') _pickAndAddCurrency();
                   if (v == 'archive') _archiveCurrent();
                   if (v == 'new') _startNew();
                 },
@@ -364,6 +365,10 @@ class _ContactDetailViewState extends State<_ContactDetailView>
                   ),
                   const PopupMenuDivider(),
                   PopupMenuItem(
+                    value: 'currency',
+                    child: Text(menuCtx.tr(TranslationKeys.addCurrency)),
+                  ),
+                  PopupMenuItem(
                     value: 'archive',
                     child: Text(menuCtx.tr(TranslationKeys.archiveLedger)),
                   ),
@@ -375,7 +380,10 @@ class _ContactDetailViewState extends State<_ContactDetailView>
               ),
           ],
         ),
-        floatingActionButton: (_tab.index == 0 && currentLedger != null && !readOnly)
+        // Without archived ledgers there are no tabs, so the table is showing.
+        floatingActionButton: ((detail.archived.isEmpty || _tab.index == 0) &&
+                currentLedger != null &&
+                !readOnly)
             ? FloatingActionButton(
                 onPressed: () => _openAddTransaction(
                   currentLedger.id,
@@ -417,36 +425,48 @@ class _ContactDetailViewState extends State<_ContactDetailView>
         const ArchivedYearBanner(),
         _currencyBar(currency),
         _Header(currency: currency),
-        TabBar(
-          controller: _tab,
-          tabs: [
-            Tab(text: context.tr(TranslationKeys.currentLedger)),
-            Tab(text: context.tr(TranslationKeys.archivedLedgers)),
-          ],
-        ),
-        Expanded(
-          child: TabBarView(
+        // The Current/Archived tabs only appear once something was archived;
+        // until then the screen is just the statement.
+        if (detail.archived.isEmpty)
+          Expanded(
+            child: _CurrentTab(currency: currency, onRowTap: readOnly ? null : _onRowTap),
+          )
+        else ...[
+          TabBar(
             controller: _tab,
-            children: [
-              _CurrentTab(currency: currency, onRowTap: readOnly ? null : _onRowTap),
-              _ArchivedTab(
-                ledgers: detail.archived,
-                onOpen: _openArchivedLedger,
-              ),
+            tabs: [
+              Tab(text: context.tr(TranslationKeys.currentLedger)),
+              Tab(text: context.tr(TranslationKeys.archivedLedgers)),
             ],
           ),
-        ),
+          Expanded(
+            child: TabBarView(
+              controller: _tab,
+              children: [
+                _CurrentTab(currency: currency, onRowTap: readOnly ? null : _onRowTap),
+                _ArchivedTab(
+                  ledgers: detail.archived,
+                  onOpen: _openArchivedLedger,
+                ),
+              ],
+            ),
+          ),
+        ],
       ],
     );
   }
 
-  /// Horizontal chips to switch the account between its currencies, plus a "+"
-  /// to open a ledger in a new currency. Currencies come from the contact's
+  /// Horizontal chips to switch the account between its currencies — shown
+  /// only when there is more than one. Currencies come from the contact's
   /// summaries (those with entries) unioned with the currently selected one.
   Widget _currencyBar(String selected) {
     final summaries = context.watch<SummaryCubit>().state.summaries;
     final currencies = <String>{...summaries.map((s) => s.currency), selected}.toList()..sort();
     final busy = context.watch<ContactDetailCubit>().state.status == ContactDetailStatus.loading;
+
+    // One currency → nothing to switch between. Opening another currency
+    // lives in the ⋮ menu ("Another currency").
+    if (currencies.length < 2) return const SizedBox.shrink();
 
     return SizedBox(
       height: 48,
@@ -465,14 +485,6 @@ class _ContactDetailViewState extends State<_ContactDetailView>
                     : (_) => context.read<ContactDetailCubit>().selectCurrency(c),
               ),
             ),
-          Padding(
-            padding: const EdgeInsetsDirectional.only(end: 8),
-            child: ActionChip(
-              avatar: const Icon(Icons.add, size: 18),
-              label: Text(context.tr(TranslationKeys.selectCurrency)),
-              onPressed: busy ? null : _pickAndAddCurrency,
-            ),
-          ),
         ],
       ),
     );

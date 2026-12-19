@@ -204,4 +204,13 @@ const Map<String, String> arAr = {
   'statement_overlap': 'هذا التاريخ ضمن سنة مؤرشفة بالفعل.',
   'not_latest_statement': 'يمكن إعادة فتح آخر سنة مؤرشفة فقط.',
   'invalid_date': 'التاريخ غير صحيح.',
+
+  'more_options': 'خيارات أخرى',
+  'person_optional': 'مع شخص (اختياري)',
+  'only_me': 'محفظتي فقط',
+  'money_out': 'دفعت',
+  'money_in': 'قبضت',
+  'i_gave_him': 'أعطيته',
+  'i_took_from_him': 'أخذت منه',
+  'add_currency': 'عملة أخرى',
 };
